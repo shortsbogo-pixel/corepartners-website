@@ -1,0 +1,98 @@
+name: Overnight Mission Release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/overnight-mission-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: corepartners-production-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_ACCOUNT_ID: "04753403d3299a1dd586273617329b63"
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test and build
+        working-directory: app
+        run: |
+          bun install --frozen-lockfile
+          node --experimental-strip-types --test tests/*.test.ts
+          python3 tests/schema_test.py
+          bun run typecheck
+          bun run build
+      - name: Upload core preview and verify
+        id: core
+        working-directory: app
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          bunx wrangler versions upload --name corepartners --preview-alias staging --keep-vars 2>&1 | tee /tmp/core-upload.log
+          URL=$(grep -Eo 'https://[a-z0-9]+-corepartners\.[a-z0-9-]+\.workers\.dev' /tmp/core-upload.log | tail -1)
+          test -n "$URL"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          for pathname in / /coupang-plus /center /rent /robots.txt /sitemap.xml /api/chat; do
+            curl -fsSL "$URL$pathname" -o /tmp/core-body
+          done
+          curl -fsSL "$URL/coupang-plus" -o /tmp/core-page
+          grep -Fq 'function active(m)' /tmp/core-page
+          curl -fsSL "$URL/assets/admin-mission.js?v=3" -o /tmp/core-admin-js
+          grep -Fq 'searchParams.has("saved")' /tmp/core-admin-js
+          echo "Verified immutable core preview: $URL"
+      - name: Capture current proxy version
+        id: stable
+        run: |
+          set -euo pipefail
+          bunx wrangler deployments status --name corepartners-proxy --json > /tmp/proxy-status.json
+          VERSION=$(python3 -c 'import json; d=json.load(open("/tmp/proxy-status.json")); vs=d["versions"]; assert len(vs)==1 and vs[0]["percentage"]==100; print(vs[0]["version_id"])')
+          test -n "$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Upload immutable proxy candidate
+        id: candidate
+        working-directory: ops/corepartners-proxy-next
+        env:
+          CORE_URL: ${{ steps.core.outputs.url }}
+        run: |
+          set -euo pipefail
+          python3 -c 'import os,re; from pathlib import Path; p=Path("worker.js"); s=p.read_text(); host=os.environ["CORE_URL"].removeprefix("https://"); assert re.fullmatch(r"[a-z0-9]+-corepartners\.[a-z0-9-]+\.workers\.dev",host); p.write_text(re.sub(r"const ORIGIN = \"[^\"]+\";",f"const ORIGIN = \"{host}\";",s,count=1))'
+          bunx wrangler versions upload --config wrangler.jsonc 2>&1 | tee /tmp/proxy-upload.log
+          VERSION=$(grep -Eo 'Worker Version ID: [0-9a-f-]+' /tmp/proxy-upload.log | awk '{print $4}' | tail -1)
+          test -n "$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Zero-traffic test, promote and rollback if verification fails
+        env:
+          STABLE: ${{ steps.stable.outputs.version }}
+          CANDIDATE: ${{ steps.candidate.outputs.version }}
+        run: |
+          set -euo pipefail
+          rollback() { bunx wrangler versions deploy "${STABLE}@100%" --name corepartners-proxy -y --message "Rollback overnight mission release"; }
+          trap rollback ERR
+          bunx wrangler versions deploy "${STABLE}@100%" "${CANDIDATE}@0%" --name corepartners-proxy -y --message "Overnight mission candidate"
+          HEADER="Cloudflare-Workers-Version-Overrides: corepartners-proxy=\"${CANDIDATE}\""
+          sleep 3
+          for pathname in / /coupang-plus /center /rent /robots.txt /sitemap.xml /api/chat; do
+            curl -fsSL -H "$HEADER" "https://corepartners.kr$pathname" -o /tmp/body
+          done
+          curl -fsSL -H "$HEADER" https://corepartners.kr/coupang-plus -o /tmp/page
+          grep -Fq 'function active(m)' /tmp/page
+          curl -fsSL -H "$HEADER" 'https://corepartners.kr/assets/admin-mission.js?v=3' -o /tmp/admin-js
+          grep -Fq 'searchParams.has("saved")' /tmp/admin-js
+          bunx wrangler versions deploy "${CANDIDATE}@100%" --name corepartners-proxy -y --message "Verified overnight mission release"
+          sleep 3
+          for pathname in / /coupang-plus /center /rent /robots.txt /sitemap.xml /api/chat; do
+            curl -fsSL "https://corepartners.kr$pathname" -o /tmp/body
+          done
+          curl -fsSL https://corepartners.kr/coupang-plus -o /tmp/page
+          grep -Fq 'function active(m)' /tmp/page
+          curl -fsSL 'https://corepartners.kr/assets/admin-mission.js?v=3' -o /tmp/admin-js
+          grep -Fq 'searchParams.has("saved")' /tmp/admin-js
+          trap - ERR
+          echo "Production verified"
