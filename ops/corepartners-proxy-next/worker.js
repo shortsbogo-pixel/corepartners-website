@@ -12,6 +12,7 @@ export function applySearchHeaders(headers, url, method, status) {
   if (!PUBLIC_HOSTS.has(url.hostname)) return;
   const publicRoute = PUBLIC_PATHS.has(url.pathname);
   if (publicRoute && (method === "GET" || method === "HEAD") && status >= 200 && status < 300) {
+    headers.set("X-Corepartners-Search-Policy", "public-v1");
     if (headers.get("X-Robots-Tag")?.trim().toLowerCase() === "noindex") {
       headers.delete("X-Robots-Tag");
     }

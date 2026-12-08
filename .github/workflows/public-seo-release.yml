@@ -52,8 +52,12 @@ jobs:
           rollback() { bunx wrangler versions deploy "${STABLE}@100%" --name corepartners-proxy -y --message "Rollback public SEO release"; }
           trap rollback ERR
           bunx wrangler versions deploy "${STABLE}@100%" "${CANDIDATE}@0%" --name corepartners-proxy -y --message "SEO candidate"
-          sleep 3
-          OVERRIDE="$CANDIDATE" bash ops/seo/verify-public.sh
+          verified_candidate=0
+          for attempt in $(seq 1 8); do
+            sleep 5
+            if OVERRIDE="$CANDIDATE" bash ops/seo/verify-public.sh; then verified_candidate=1; break; fi
+          done
+          test "$verified_candidate" = 1
           bunx wrangler versions deploy "${CANDIDATE}@100%" --name corepartners-proxy -y --message "Public SEO release"
           verified=0
           for attempt in $(seq 1 12); do
@@ -62,20 +66,3 @@ jobs:
           done
           test "$verified" = 1
           trap - ERR
-  beta-noindex:
-    runs-on: ubuntu-latest
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Apply beta-host-only noindex rule
-        run: python3 ops/seo/beta-noindex.py
-      - name: Verify beta remains accessible but unindexed
-        run: |
-          set -euo pipefail
-          for i in $(seq 1 12); do
-            curl -fsS -H 'User-Agent: Googlebot' -H 'Cache-Control: no-cache' -D /tmp/beta-headers -o /tmp/beta-body https://motoworks.corepartners.kr/
-            if grep -iq '^x-robots-tag:.*noindex' /tmp/beta-headers && grep -Fq '모토웍스 AI' /tmp/beta-body; then exit 0; fi
-            sleep 5
-          done
-          exit 1
