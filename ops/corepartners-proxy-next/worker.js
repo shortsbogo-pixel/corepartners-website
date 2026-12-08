@@ -1,4 +1,4 @@
-const ORIGIN = "2d93c96b-corepartners.shortsbogo.workers.dev";
+const ORIGIN = "f136a8de-corepartners.shortsbogo.workers.dev";
 
 export default {
   async fetch(request) {
