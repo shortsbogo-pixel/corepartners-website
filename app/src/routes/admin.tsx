@@ -280,7 +280,7 @@ export const Route = createFileRoute("/admin")({
           source: mcSource,
           savedAt: mcSavedAt,
         } = await loadMissionConfig();
-        let promoMeta: { label?: string; start?: string; end?: string } = {};
+        let promoMeta: { label?: string; start?: string; end?: string; savedAt?: string } = {};
         try {
           const pm = await bindings().STORAGE?.get("promo-meta");
           if (pm) promoMeta = (await pm.json()) as typeof promoMeta;
@@ -288,13 +288,16 @@ export const Route = createFileRoute("/admin")({
           /* 메타 없음 */
         }
         const endDate = String(promoMeta.end ?? "").slice(0, 10);
+        const receipt = url.searchParams.get("saved");
+        const confirmedSave = url.searchParams.get("promo") === "ok" && !!receipt &&
+          ((mcSource === "saved" && receipt === mcSavedAt) || receipt === promoMeta.savedAt);
         const mcData = JSON.stringify({
           config: mcConfig,
           extractUrl: `/api/promo-extract?key=${encodeURIComponent(key)}`,
         }).replace(/</g, "\\u003c");
         const promoBoxHtml = `<div class="promo-box">
 <h2>📢 이번 주 쿠팡플러스 미션 업데이트</h2>
-<p class="c">${url.searchParams.get("promo") === "ok" ? '<b style="color:#5ff0b0">✔ 저장되었습니다. 사이트·챗봇에 즉시 반영됩니다.</b>' : "배너 이미지를 고르고 <b>🤖 AI로 배너 읽기</b>를 누르면 아래 표가 자동으로 채워집니다. 배너와 대조해 고친 뒤 저장하면 이번주 쿠팡플러스미션 페이지(배너·시간표·미션 카드·주간 누적·합계·FAQ)와 AI 상담 챗봇에 반영됩니다."}</p>
+<p class="c">${confirmedSave ? '<b style="color:#5ff0b0">✔ 저장되었습니다. 사이트·챗봇에 즉시 반영됩니다.</b>' : "배너 이미지를 고르고 <b>🤖 AI로 배너 읽기</b>를 누르면 아래 표가 자동으로 채워집니다. 배너와 대조해 고친 뒤 저장하면 이번주 쿠팡플러스미션 페이지(배너·시간표·미션 카드·주간 누적·합계·FAQ)와 AI 상담 챗봇에 반영됩니다."}</p>
 <p class="c" style="font-size:12px">현재 미션 조건: ${mcSource === "saved" ? `관리자 저장값 (${esc(kst(mcSavedAt))} 저장)` : "기본값(2026.09.23 배너 기준) — 아직 관리자 저장 이력 없음"}</p>
 <form id="mcForm" method="post" enctype="multipart/form-data" action="/api/promo-upload?key=${encodeURIComponent(key)}">
 <div class="mc-row">
@@ -307,6 +310,7 @@ export const Route = createFileRoute("/admin")({
 <label class="c">시작 <input type="date" name="start" value="${esc(promoMeta.start ?? "")}" class="mc-in"></label>
 <label class="c">종료 <input type="date" name="end" value="${esc(endDate)}" class="mc-in"></label>
 </div>
+<p class="c">올빼미: 종료 시간이 시작보다 이르면 익일 종료로 적용합니다(시작 요일 기준).</p>
 <div id="mcEditor"></div>
 <input type="hidden" name="missions_json" id="mcJson">
 <label class="mc-confirm"><input type="checkbox" name="confirm" value="1" id="mcConfirm"> 배너와 미션 조건(건수·금액·시간)을 대조해 확인했습니다. 저장하면 사이트와 챗봇에 그대로 게시됩니다.</label>
@@ -316,7 +320,7 @@ export const Route = createFileRoute("/admin")({
 <img class="promo-prev" src="/promo-banner?t=${Date.now()}" alt="현재 프로모션 배너">
 </div>
 <script type="application/json" id="mcData">${mcData}</script>
-<script src="/assets/admin-mission.js?v=2"></script>`;
+<script src="/assets/admin-mission.js?v=3"></script>`;
         const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>지원·문의 접수 관리 · 코아파트너스</title><style>
 body{font-family:system-ui,'Malgun Gothic',sans-serif;background:#0b1a38;color:#eef3fc;margin:0;padding:22px}
 h1{font-size:20px;margin:0 0 4px}

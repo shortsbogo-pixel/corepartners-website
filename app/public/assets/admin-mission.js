@@ -465,7 +465,7 @@
     saveMsg.style.color = "#c5d5ef";
     fetch(form.action, { method: "POST", body: new FormData(form) })
       .then(function (r) {
-        if (r.ok && r.url.indexOf("promo=ok") >= 0) {
+        if (r.ok && new URL(r.url).searchParams.get("promo") === "ok" && new URL(r.url).searchParams.has("saved")) {
           location.href = r.url;
           return;
         }

@@ -12,7 +12,7 @@ export type Basis = "daily" | "sum"; // daily = 요일마다 개별 집계·지�
 export type TimedGroup = {
   days: number[]; // 0=일 … 6=토 (JS getDay 순서)
   from: string; // "HH:MM"
-  to: string; // "HH:MM" (자정 넘김 없음)
+  to: string; // "HH:MM"; 올빼미에서 from보다 이르면 익일 종료
   count: number; // 목표 건수
   pay: number; // 보상(원)
 };
@@ -103,6 +103,14 @@ export const DEFAULT_MISSION_CONFIG: MissionConfig = {
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const DAY_NAMES = ["일", "월", "화", "수", "목", "금", "토"];
 
+export function isOvernight(g: Pick<TimedGroup, "from" | "to">): boolean {
+  return toMin(g.to) < toMin(g.from);
+}
+
+export function groupTime(g: Pick<TimedGroup, "from" | "to">): string {
+  return `${g.from}~${isOvernight(g) ? "익일 " : ""}${g.to}`;
+}
+
 function toMin(t: string): number {
   const m = TIME_RE.exec(t);
   return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
@@ -171,7 +179,7 @@ export function validateMissionConfig(raw: unknown): ValidateResult {
       const to = String(g.to ?? "").trim();
       if (!TIME_RE.test(from) || !TIME_RE.test(to))
         errors.push(`${where}: 시간은 00:00~23:59 형식이어야 합니다.`);
-      else if (toMin(to) <= toMin(from))
+      else if (toMin(to) === toMin(from) || (key !== "owl" && toMin(to) < toMin(from)))
         errors.push(`${where}: 종료 시각이 시작 시각보다 늦어야 합니다.`);
       const count = int(g.count);
       const pay = int(g.pay);
@@ -304,7 +312,7 @@ export function headerTime(c: MissionConfig, k: TimedKey): string {
 export function timeSummary(m: TimedMission): string {
   const byRange = new Map<string, number[]>();
   for (const g of m.groups) {
-    const k = `${g.from}~${g.to}`;
+    const k = groupTime(g);
     byRange.set(k, [...(byRange.get(k) ?? []), ...g.days]);
   }
   return [...byRange.entries()].map(([range, days]) => `${dayLabel(days)} ${range}`).join(" · ");
@@ -327,7 +335,7 @@ function rowsHtml(m: TimedMission): string {
     if (m.basis === "daily") {
       if (multi) {
         out.push(
-          `<div class="grp-label">${esc(dayList(g.days, " · "))} <small style="font-weight:600;color:var(--navy-2)">${esc(g.from)}~${esc(g.to)}</small></div>`,
+          `<div class="grp-label">${esc(dayList(g.days, " · "))} <small style="font-weight:600;color:var(--navy-2)">${esc(groupTime(g))}</small></div>`,
         );
         out.push(
           `<div class="row"><span class="cond">각각 <b>${g.count}건</b> 이상 완료</span><span class="amt tnum">${won(g.pay)}</span></div>`,
@@ -379,9 +387,9 @@ export function boardRows(c: MissionConfig): BoardRow[] {
         name: MISSION_TITLES[k].board,
         days: g.days,
         from: h(g.from),
-        to: h(g.to),
+        to: h(g.to) + (isOvernight(g) ? 24 : 0),
         d: dayList(g.days),
-        tm: `${g.from}~${g.to}`,
+        tm: groupTime(g),
         pay,
       });
     }
@@ -501,7 +509,7 @@ export function missionKnowledgeKo(c: MissionConfig): string {
       .map((g) =>
         m.basis === "sum"
           ? `${dayList(g.days)} 합산 ${g.count}건 ${won(g.pay)}`
-          : `${dayList(g.days)} ${g.from}~${g.to} ${m.groups.length > 1 ? "각각" : "매일"} ${g.count}건 ${won(g.pay)}`,
+          : `${dayList(g.days)} ${groupTime(g)} ${m.groups.length > 1 ? "각각" : "매일"} ${g.count}건 ${won(g.pay)}`,
       )
       .join(" / ");
     parts.push(
@@ -533,7 +541,7 @@ export function missionSummaryEn(c: MissionConfig): string {
     lines.push(`${names[k]} (${m.basis === "daily" ? "paid per day" : "combined per day group"}):`);
     for (const g of m.groups) {
       lines.push(
-        `- ${g.days.map((d) => EN_DAYS[d]).join("/")} ${g.from}-${g.to}, ${g.count} completed deliveries, KRW ${g.pay.toLocaleString("en-US")}`,
+        `- ${g.days.map((d) => EN_DAYS[d]).join("/")} ${g.from}-${g.to}${isOvernight(g) ? " (next day)" : ""}, ${g.count} completed deliveries, KRW ${g.pay.toLocaleString("en-US")}`,
       );
     }
   }

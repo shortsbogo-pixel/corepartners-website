@@ -62,7 +62,7 @@ describe("validateMissionConfig", () => {
   it("같은 미션 안 요일 겹침·시간 역전·빈 요일을 막는다", () => {
     const c = clone(DEFAULT_MISSION_CONFIG);
     c.postlunch.groups[1].days = [5, 6];
-    c.owl.groups[0].to = "20:00";
+    c.postlunch.groups[0].to = "12:00";
     c.lunch.groups[0].days = [];
     const v = validateMissionConfig(c);
     assert.equal(v.ok, false);
@@ -242,5 +242,36 @@ describe("parseExtractResponse — AI 응답 해석", () => {
   it("JSON 이 아니면 실패", () => {
     assert.equal(parseExtractResponse("죄송합니다").ok, false);
     assert.equal(parseExtractResponse("{ 깨진").ok, false);
+  });
+});
+
+describe("자정 넘김 올빼미 미션", () => {
+  it("20:00~익일 05:59 및 12월 2주차 조건이 검증·렌더·집계·AI 추출을 통과한다", () => {
+    const c = clone(DEFAULT_MISSION_CONFIG);
+    c.lunch.enabled = false;
+    c.postlunch.groups = [{days:[1,2,3,4,5],from:"13:00",to:"16:55",count:9,pay:4000},{days:[0,6],from:"14:00",to:"16:55",count:9,pay:6000}];
+    c.dinner = {enabled:true,basis:"daily",groups:[{days:[0,5,6],from:"16:55",to:"19:59",count:8,pay:3000}],note:""};
+    c.owl = {enabled:true,basis:"daily",groups:[{days:[1,2,3,4],from:"20:00",to:"05:59",count:10,pay:6000},{days:[0,5,6],from:"20:00",to:"05:59",count:12,pay:8000}],note:""};
+    c.weekly.tiers = [{count:175,total:25000},{count:200,total:30000},{count:250,total:55000},{count:300,total:65000},{count:350,total:115000},{count:400,total:150000}];
+    const v=validateMissionConfig(c);
+    assert.ok(v.ok);
+    assert.equal(missionMax(v.config.owl),48000);
+    assert.equal(totalMax(v.config),239000);
+    assert.match(missionKnowledgeKo(v.config),/20:00~익일 05:59/);
+    assert.match(missionSummaryEn(v.config),/20:00-05:59 \(next day\)/);
+    const rows=boardRows(v.config).filter(r=>r.name==="야간 올빼미");
+    assert.equal(rows.length,2);
+    assert.equal(rows[0].from,20);
+    assert.equal(rows[0].to,24+5+59/60);
+    assert.match(applyMissionConfig(coupang,v.config),/20:00~익일 05:59/);
+    assert.ok(parseExtractResponse(JSON.stringify({config:c,period:{start:"2026-12-09",end:"2026-12-15"}})).ok);
+  });
+  it("같은 시작·종료 시각과 다른 시간대의 역전은 막는다", () => {
+    const c=clone(DEFAULT_MISSION_CONFIG);
+    c.owl.groups[0].to=c.owl.groups[0].from;
+    assert.equal(validateMissionConfig(c).ok,false);
+    c.owl.groups[0].to="05:59";
+    c.postlunch.groups[0].to="05:59";
+    assert.equal(validateMissionConfig(c).ok,false);
   });
 });

@@ -828,11 +828,12 @@ document.addEventListener('click',function(e){
 (function(){
   var wrap=document.getElementById('msbTracks'); if(!wrap) return;
   var START=10, END=24;
-  function pct(h){ return (h-START)/(END-START)*100; }
+  function pct(h){ return (Math.max(START,Math.min(END,h))-START)/(END-START)*100; }
 
   var MISSIONS=/*mc:timetable*/[{"name":"평일런치","days":[1,2,3,4,5],"from":10.916666666666666,"to":12.983333333333333,"d":"월~금","tm":"10:55~12:59","pay":"매일 8건 8,000"},{"name":"포스트런치","days":[1,2,3,4,5],"from":13,"to":16.9,"d":"월~금","tm":"13:00~16:54","pay":"각각 12건 10,000"},{"name":"포스트런치","days":[0,6],"from":14,"to":16.9,"d":"토·일","tm":"14:00~16:54","pay":"각각 12건 10,000"},{"name":"야간 올빼미","days":[1,2],"from":21,"to":23.983333333333334,"d":"월·화","tm":"21:00~23:59","pay":"합산 20건 14,000"},{"name":"야간 올빼미","days":[3,4,5],"from":21,"to":23.983333333333334,"d":"수·목·금","tm":"21:00~23:59","pay":"합산 27건 22,000"},{"name":"야간 올빼미","days":[0,6],"from":21,"to":23.983333333333334,"d":"토·일","tm":"21:00~23:59","pay":"합산 22건 16,000"}]/*/mc:timetable*/;
 
-  var now=new Date(), day=now.getDay(), hour=now.getHours()+now.getMinutes()/60;
+  var now=new Date(Date.now()+9*3600000), day=now.getUTCDay(), hour=now.getUTCHours()+now.getUTCMinutes()/60;
+  function active(m){ return (m.days.indexOf(day)>-1 && hour>=m.from && hour<=m.to) || (m.to>=24 && m.days.indexOf((day+6)%7)>-1 && hour+24<=m.to); }
 
   var ax=document.getElementById('msbAxis');
   for(var h=START; h<=END; h+=2){
@@ -844,13 +845,13 @@ document.addEventListener('click',function(e){
   MISSIONS.forEach(function(m){
     var cur=pick[m.name];
     if(!cur){ pick[m.name]=m; return; }
-    if(cur.days.indexOf(day)===-1 && m.days.indexOf(day)>-1) pick[m.name]=m;
+    if(!active(cur) && (active(m) || (cur.days.indexOf(day)===-1 && m.days.indexOf(day)>-1))) pick[m.name]=m;
   });
 
   Object.keys(pick).forEach(function(name){
     var m=pick[name];
-    var today=m.days.indexOf(day)>-1;
-    var live=today && hour>=m.from && hour<m.to;
+    var live=active(m);
+    var today=live || m.days.indexOf(day)>-1;
     var row=document.createElement('div');
     row.className='msb-row'+(today?'':' off')+(live?' live':'');
     row.innerHTML=
@@ -872,7 +873,7 @@ document.addEventListener('click',function(e){
     '<div class="msb-track"><div class="msb-ghost">공지가 뜨면 이 자리에 표시됩니다</div></div>';
   wrap.appendChild(std);
 
-  var hh=('0'+now.getHours()).slice(-2)+':'+('0'+now.getMinutes()).slice(-2);
+  var hh=('0'+now.getUTCHours()).slice(-2)+':'+('0'+now.getUTCMinutes()).slice(-2);
   var chip=document.getElementById('msbNow');
   if(chip){
     chip.hidden=false; chip.textContent='지금 '+hh;

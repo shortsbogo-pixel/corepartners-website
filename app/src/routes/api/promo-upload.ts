@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { bindings } from "../../lib/bindings.server";
 import { validateMissionConfig } from "../../lib/mission-config";
-import { saveMissionConfig } from "../../lib/mission-config.server";
+import { loadMissionConfig, saveMissionConfig } from "../../lib/mission-config.server";
 import { buildPromoMeta, cleanField } from "../../lib/promo-meta";
 
 const ALLOWED = new Set(["image/webp", "image/png", "image/jpeg"]);
@@ -82,7 +82,7 @@ export const Route = createFileRoute("/api/promo-upload")({
             httpMetadata: { contentType: file.type },
           });
           // 새 배너 → 새 버전(v). 기간 없이 올리면 지난 주 기간을 이어받지 않는다.
-          await storage.put("promo-meta", JSON.stringify(built.meta), {
+          await storage.put("promo-meta", JSON.stringify({ ...built.meta, savedAt: now.toISOString() }), {
             httpMetadata: { contentType: "application/json" },
           });
         } else if (label || start || end) {
@@ -94,15 +94,22 @@ export const Route = createFileRoute("/api/promo-upload")({
           } catch {
             /* 없으면 버전 없이 저장 */
           }
-          await storage.put("promo-meta", JSON.stringify({ ...built.meta, v: prevV }), {
+          await storage.put("promo-meta", JSON.stringify({ ...built.meta, v: prevV, savedAt: now.toISOString() }), {
             httpMetadata: { contentType: "application/json" },
           });
         }
-        if (missions) await saveMissionConfig(missions, now);
+        if (missions) {
+          await saveMissionConfig(missions, now);
+          const saved = await loadMissionConfig();
+          if (saved.source !== "saved" || saved.savedAt !== now.toISOString() ||
+              JSON.stringify(saved.config) !== JSON.stringify(missions)) {
+            return new Response("저장된 미션 조건을 확인하지 못했습니다. 다시 확인해 주세요.", { status: 500 });
+          }
+        }
 
         // back to the admin page with a success flag
         return Response.redirect(
-          new URL(`/admin?key=${encodeURIComponent(key)}&promo=ok`, request.url).toString(),
+          new URL(`/admin?key=${encodeURIComponent(key)}&promo=ok&saved=${encodeURIComponent(now.toISOString())}`, request.url).toString(),
           303,
         );
       },
