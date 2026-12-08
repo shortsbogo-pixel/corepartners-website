@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { bindings } from "../../lib/bindings.server";
 import { CHAT_MODEL, MAX_TOKENS, SYSTEM_PROMPT } from "../../lib/chatbot.server";
-import { missionKnowledgeKo } from "../../lib/mission-config";
+import { isOvernight, missionKnowledgeKo } from "../../lib/mission-config";
 import { loadMissionConfig } from "../../lib/mission-config.server";
 
 type Msg = { role: "user" | "assistant"; content: string };
@@ -201,8 +201,33 @@ export const Route = createFileRoute("/api/chat")({
         await log(session, "user", topic, 0, userMsg);
         await purgeOldLogs();
         // 미션 조건은 관리자 저장값(없으면 기본값)으로 매 요청 채운다 — 페이지와 챗봇이 같은 조건을 말하도록
-        const { config: missionConfig } = await loadMissionConfig();
-        const system = SYSTEM_PROMPT.replace("{{MISSIONS}}", missionKnowledgeKo(missionConfig));
+        const { config: missionConfig, source } = await loadMissionConfig();
+        // 기간이 확인된 관리자 저장값만 이번 주의 확정 조건으로 상담에 사용한다.
+        let missionKnowledge = "- 현재 적용 중인 관리자 저장 미션 조건을 확인하지 못했습니다. 배너 또는 대표번호로 안내하세요.";
+        if (source === "saved") {
+          try {
+            const obj = await bindings().STORAGE?.get("promo-meta");
+            const meta = obj ? (await obj.json()) as { start?: string; end?: string; period?: string } : null;
+            const now = Date.now();
+            const from = Date.parse(String(meta?.start ?? "") + "T00:00:00+09:00");
+            let until = Date.parse(String(meta?.end ?? ""));
+            // 마지막 시작 요일의 야간 미션은 다음 날 종료 시각까지 현재 조건이다.
+            if (Number.isFinite(until) && missionConfig.owl.enabled) {
+              const endDay = new Date(until + 9 * 3600000).getUTCDay();
+              const group = missionConfig.owl.groups.find(g => g.days.includes(endDay) && isOvernight(g));
+              if (group) {
+                const [h, m] = group.to.split(":").map(Number);
+                until += (h * 60 + m + 1) * 60000;
+              }
+            }
+            if (Number.isFinite(from) && Number.isFinite(until) && now >= from && now <= until) {
+              missionKnowledge = "- 현재 적용 기간: " + (meta?.period || meta?.start + " ~ " + meta?.end?.slice(0, 10)) + " (관리자 저장 조건)\n" + missionKnowledgeKo(missionConfig);
+            }
+          } catch {
+            // 기간 확인 실패 시 예전 조건을 현재 미션처럼 안내하지 않는다.
+          }
+        }
+        const system = SYSTEM_PROMPT.replace("{{MISSIONS}}", missionKnowledge);
         try {
           const res = await fetch("https://api.anthropic.com/v1/messages", {
             method: "POST",

@@ -1,3 +1,4 @@
+/* release: verified-current-mission-chat */
 /* 관리자 · 이번 주 미션 업데이트 편집기
    - 저장된 미션 조건(또는 기본값)을 표로 보여 주고 수정하게 한다.
    - "AI로 배너 읽기": 선택한 배너를 줄여서 /api/promo-extract 로 보내고, 돌아온 초안으로 표를 채운다.
