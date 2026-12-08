@@ -1,5 +1,26 @@
 const ORIGIN = "f136a8de-corepartners.shortsbogo.workers.dev";
 
+// Cloudflare version URLs carry an automatic noindex header. Only remove
+// that exact directive for canonical public routes on our public domains.
+const PUBLIC_HOSTS = new Set(["corepartners.kr", "www.corepartners.kr"]);
+const PUBLIC_PATHS = new Set([
+  "/", "/coupang-plus", "/center", "/rent", "/docs", "/store", "/about",
+  "/robots.txt", "/sitemap.xml",
+]);
+
+export function applySearchHeaders(headers, url, method, status) {
+  if (!PUBLIC_HOSTS.has(url.hostname)) return;
+  const publicRoute = PUBLIC_PATHS.has(url.pathname);
+  if (publicRoute && (method === "GET" || method === "HEAD") && status >= 200 && status < 300) {
+    if (headers.get("X-Robots-Tag")?.trim().toLowerCase() === "noindex") {
+      headers.delete("X-Robots-Tag");
+    }
+  } else if (!publicRoute) {
+    // Admin, APIs, unknown paths and privacy policy remain unindexed.
+    headers.set("X-Robots-Tag", "noindex");
+  }
+}
+
 export default {
   async fetch(request) {
     const url = new URL(request.url);
@@ -16,6 +37,7 @@ export default {
 
     const res = await fetch(originReq, { redirect: "manual" });
     const headers = new Headers(res.headers);
+    applySearchHeaders(headers, url, request.method, res.status);
 
     for (const key of ["Location", "Content-Security-Policy", "Link"]) {
       const v = headers.get(key);

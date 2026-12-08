@@ -1,0 +1,81 @@
+name: Public SEO Release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/public-seo-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: corepartners-production-release
+  cancel-in-progress: false
+jobs:
+  public-seo:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_ACCOUNT_ID: "04753403d3299a1dd586273617329b63"
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Regression tests
+        run: |
+          node --test ops/corepartners-proxy-next/seo.test.mjs
+          cd app
+          node --experimental-strip-types --test tests/*.test.ts
+          python3 tests/schema_test.py
+      - name: Capture stable proxy
+        id: stable
+        run: |
+          set -euo pipefail
+          bunx wrangler deployments status --name corepartners-proxy --json > /tmp/proxy-status.json
+          V=$(python3 -c 'import json; vs=json.load(open("/tmp/proxy-status.json"))["versions"]; assert len(vs)==1 and vs[0]["percentage"]==100; print(vs[0]["version_id"])')
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+      - name: Upload proxy candidate
+        id: candidate
+        working-directory: ops/corepartners-proxy-next
+        run: |
+          set -euo pipefail
+          bunx wrangler versions upload --config wrangler.jsonc 2>&1 | tee /tmp/proxy-upload.log
+          V=$(grep -Eo 'Worker Version ID: [0-9a-f-]+' /tmp/proxy-upload.log | awk '{print $4}' | tail -1)
+          test -n "$V"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+      - name: Verify candidate, promote and verify production
+        env:
+          STABLE: ${{ steps.stable.outputs.version }}
+          CANDIDATE: ${{ steps.candidate.outputs.version }}
+        run: |
+          set -euo pipefail
+          rollback() { bunx wrangler versions deploy "${STABLE}@100%" --name corepartners-proxy -y --message "Rollback public SEO release"; }
+          trap rollback ERR
+          bunx wrangler versions deploy "${STABLE}@100%" "${CANDIDATE}@0%" --name corepartners-proxy -y --message "SEO candidate"
+          sleep 3
+          OVERRIDE="$CANDIDATE" bash ops/seo/verify-public.sh
+          bunx wrangler versions deploy "${CANDIDATE}@100%" --name corepartners-proxy -y --message "Public SEO release"
+          verified=0
+          for attempt in $(seq 1 12); do
+            sleep 5
+            if bash ops/seo/verify-public.sh; then verified=1; break; fi
+          done
+          test "$verified" = 1
+          trap - ERR
+  beta-noindex:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply beta-host-only noindex rule
+        run: python3 ops/seo/beta-noindex.py
+      - name: Verify beta remains accessible but unindexed
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 12); do
+            curl -fsS -H 'User-Agent: Googlebot' -H 'Cache-Control: no-cache' -D /tmp/beta-headers -o /tmp/beta-body https://motoworks.corepartners.kr/
+            if grep -iq '^x-robots-tag:.*noindex' /tmp/beta-headers && grep -Fq '모토웍스 AI' /tmp/beta-body; then exit 0; fi
+            sleep 5
+          done
+          exit 1
