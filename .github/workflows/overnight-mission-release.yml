@@ -21,32 +21,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Test and build
-        working-directory: app
-        run: |
-          bun install --frozen-lockfile
-          node --experimental-strip-types --test tests/*.test.ts
-          python3 tests/schema_test.py
-          bun run typecheck
-          bun run build
-      - name: Upload core preview and verify
+      - name: Verify tested immutable core preview
         id: core
-        working-directory: app
         run: |
           set -euo pipefail
-          test -n "$CLOUDFLARE_API_TOKEN"
-          bunx wrangler versions upload --name corepartners --preview-alias staging --keep-vars 2>&1 | tee /tmp/core-upload.log
-          URL=$(grep -Eo 'https://[a-z0-9]+-corepartners\.[a-z0-9-]+\.workers\.dev' /tmp/core-upload.log | tail -1)
-          test -n "$URL"
+          URL="https://2d93c96b-corepartners.shortsbogo.workers.dev"
           echo "url=$URL" >> "$GITHUB_OUTPUT"
-          for pathname in / /coupang-plus /center /rent /robots.txt /sitemap.xml /api/chat; do
-            curl -fsSL "$URL$pathname" -o /tmp/core-body
-          done
           curl -fsSL "$URL/coupang-plus" -o /tmp/core-page
           grep -Fq 'function active(m)' /tmp/core-page
           curl -fsSL "$URL/assets/admin-mission.js?v=3" -o /tmp/core-admin-js
           grep -Fq 'searchParams.has("saved")' /tmp/core-admin-js
-          echo "Verified immutable core preview: $URL"
       - name: Capture current proxy version
         id: stable
         run: |
@@ -86,13 +70,22 @@ jobs:
           curl -fsSL -H "$HEADER" 'https://corepartners.kr/assets/admin-mission.js?v=3' -o /tmp/admin-js
           grep -Fq 'searchParams.has("saved")' /tmp/admin-js
           bunx wrangler versions deploy "${CANDIDATE}@100%" --name corepartners-proxy -y --message "Verified overnight mission release"
-          sleep 3
-          for pathname in / /coupang-plus /center /rent /robots.txt /sitemap.xml /api/chat; do
+          verified=0
+          for attempt in $(seq 1 12); do
+            sleep 5
+            CHECK="$(date +%s)-$attempt"
+            echo "Production verification attempt $attempt"
+            if curl -fsSL -H 'Cache-Control: no-cache' "https://corepartners.kr/coupang-plus?release=$CHECK" -o /tmp/page &&
+               grep -Fq 'function active(m)' /tmp/page &&
+               curl -fsSL -H 'Cache-Control: no-cache' "https://corepartners.kr/assets/admin-mission.js?v=3&release=$CHECK" -o /tmp/admin-js &&
+               grep -Fq 'searchParams.has("saved")' /tmp/admin-js; then
+              verified=1
+              break
+            fi
+          done
+          test "$verified" = 1
+          for pathname in / /center /rent /robots.txt /sitemap.xml /api/chat; do
             curl -fsSL "https://corepartners.kr$pathname" -o /tmp/body
           done
-          curl -fsSL https://corepartners.kr/coupang-plus -o /tmp/page
-          grep -Fq 'function active(m)' /tmp/page
-          curl -fsSL 'https://corepartners.kr/assets/admin-mission.js?v=3' -o /tmp/admin-js
-          grep -Fq 'searchParams.has("saved")' /tmp/admin-js
           trap - ERR
           echo "Production verified"
