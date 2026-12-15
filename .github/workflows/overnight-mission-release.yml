@@ -40,8 +40,8 @@ jobs:
           echo "url=$URL" >> "$GITHUB_OUTPUT"
           curl -fsSL "$URL/coupang-plus" -o /tmp/core-page
           grep -Fq 'function active(m)' /tmp/core-page
-          curl -fsSL "$URL/assets/admin-mission.js?v=4" -o /tmp/core-admin-js
-          grep -Fq 'release: verified-current-mission-chat' /tmp/core-admin-js
+          curl -fsSL "$URL/assets/admin-mission.js?v=5" -o /tmp/core-admin-js
+          grep -Fq 'mixed-row-basis-v1' /tmp/core-admin-js
           echo "Verified immutable core preview: $URL"
       - name: Capture current proxy version
         id: stable
@@ -73,14 +73,22 @@ jobs:
           trap rollback ERR
           bunx wrangler versions deploy "${STABLE}@100%" "${CANDIDATE}@0%" --name corepartners-proxy -y --message "Overnight mission candidate"
           HEADER="Cloudflare-Workers-Version-Overrides: corepartners-proxy=\"${CANDIDATE}\""
-          sleep 3
+          verified_candidate=0
+          for attempt in $(seq 1 8); do
+            sleep 5
+            CHECK="$(date +%s)-$attempt"
+            if curl -fsSL -H "$HEADER" -H 'Cache-Control: no-cache' "https://corepartners.kr/coupang-plus?release=$CHECK" -o /tmp/page &&
+               grep -Fq 'function active(m)' /tmp/page &&
+               curl -fsSL -H "$HEADER" -H 'Cache-Control: no-cache' "https://corepartners.kr/assets/admin-mission.js?v=5&release=$CHECK" -o /tmp/admin-js &&
+               grep -Fq 'mixed-row-basis-v1' /tmp/admin-js; then
+              verified_candidate=1
+              break
+            fi
+          done
+          test "$verified_candidate" = 1
           for pathname in / /coupang-plus /center /rent /robots.txt /sitemap.xml /api/chat; do
             curl -fsSL -H "$HEADER" "https://corepartners.kr$pathname" -o /tmp/body
           done
-          curl -fsSL -H "$HEADER" https://corepartners.kr/coupang-plus -o /tmp/page
-          grep -Fq 'function active(m)' /tmp/page
-          curl -fsSL -H "$HEADER" 'https://corepartners.kr/assets/admin-mission.js?v=4' -o /tmp/admin-js
-          grep -Fq 'release: verified-current-mission-chat' /tmp/admin-js
           bunx wrangler versions deploy "${CANDIDATE}@100%" --name corepartners-proxy -y --message "Verified overnight mission release"
           verified=0
           for attempt in $(seq 1 12); do
@@ -89,8 +97,8 @@ jobs:
             echo "Production verification attempt $attempt"
             if curl -fsSL -H 'Cache-Control: no-cache' "https://corepartners.kr/coupang-plus?release=$CHECK" -o /tmp/page &&
                grep -Fq 'function active(m)' /tmp/page &&
-               curl -fsSL -H 'Cache-Control: no-cache' "https://corepartners.kr/assets/admin-mission.js?v=4&release=$CHECK" -o /tmp/admin-js &&
-               grep -Fq 'release: verified-current-mission-chat' /tmp/admin-js; then
+               curl -fsSL -H 'Cache-Control: no-cache' "https://corepartners.kr/assets/admin-mission.js?v=5&release=$CHECK" -o /tmp/admin-js &&
+               grep -Fq 'mixed-row-basis-v1' /tmp/admin-js; then
               verified=1
               break
             fi
@@ -101,3 +109,4 @@ jobs:
           done
           trap - ERR
           echo "Production verified"
+
