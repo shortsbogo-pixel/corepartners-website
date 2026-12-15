@@ -1,4 +1,4 @@
-/* release: verified-current-mission-chat */
+/* release: verified-current-mission-chat; mixed-row-basis-v1 */
 /* 관리자 · 이번 주 미션 업데이트 편집기
    - 저장된 미션 조건(또는 기본값)을 표로 보여 주고 수정하게 한다.
    - "AI로 배너 읽기": 선택한 배너를 줄여서 /api/promo-extract 로 보내고, 돌아온 초안으로 표를 채운다.
@@ -53,13 +53,17 @@
     var x = Number(String(v).replace(/[,\s원건]/g, ""));
     return isFinite(x) ? x : 0;
   }
+  function groupBasis(m, g) {
+    return g.basis === "daily" || g.basis === "sum" ? g.basis : m.basis === "sum" ? "sum" : "daily";
+  }
   function missionMax(m) {
     if (!m.enabled) return 0;
     return m.groups.reduce(function (a, g) {
-      return a + num(g.pay) * (m.basis === "daily" ? g.days.length : 1);
+      return a + num(g.pay) * (groupBasis(m, g) === "daily" ? g.days.length : 1);
     }, 0);
   }
   function weeklyMax() {
+    if (state.weekly.enabled === false) return 0;
     var t = state.weekly.tiers;
     return t.length ? num(t[t.length - 1].total) : 0;
   }
@@ -109,23 +113,7 @@
         }),
         el("b", { text: " " + TITLES[k] }),
       ]),
-      (function () {
-        var s = el(
-          "select",
-          {
-            onchange: function (e) {
-              m.basis = e.target.value;
-              refreshTotals();
-            },
-          },
-          [
-            el("option", { value: "daily", text: "요일마다 개별 지급" }),
-            el("option", { value: "sum", text: "요일 묶음 합산 지급" }),
-          ],
-        );
-        s.value = m.basis;
-        return s;
-      })(),
+      el("span", { cls: "c", text: "각 줄에서 데일리 / 기간합산 선택" }),
     ]);
     head.querySelector("input").checked = m.enabled;
     box.appendChild(head);
@@ -137,7 +125,7 @@
       el(
         "tr",
         {},
-        ["요일", "시작", "종료", "건수", "금액(원)", ""].map(function (h) {
+        ["요일", "지급 방식", "시작", "종료", "건수", "금액(원)", ""].map(function (h) {
           return el("th", { text: h });
         }),
       ),
@@ -160,9 +148,23 @@
         cb.checked = g.days.indexOf(d) >= 0;
         dayCell.appendChild(el("label", {}, [cb, document.createTextNode(DAY_NAMES[d])]));
       });
+      var basisSelect = el("select", {
+        "aria-label": TITLES[k] + " " + (gi + 1) + "번째 줄 지급 방식",
+        cls: "mc-basis",
+        onchange: function (e) {
+          g.basis = e.target.value;
+          refreshTotals();
+        },
+      }, [
+        el("option", { value: "daily", text: "데일리 (매일)" }),
+        el("option", { value: "sum", text: "기간합산 (1회)" }),
+      ]);
+      basisSelect.value = groupBasis(m, g);
+      g.basis = basisSelect.value;
       tb.appendChild(
         el("tr", {}, [
           dayCell,
+          el("td", {}, [basisSelect]),
           el("td", {}, [
             el("input", {
               type: "time",
@@ -197,7 +199,7 @@
         ]),
       );
     });
-    box.appendChild(tb);
+    box.appendChild(el("div", { cls: "mc-table-wrap" }, [tb]));
     var foot = el("div", { cls: "mc-f" }, [
       el("button", {
         type: "button",
@@ -212,6 +214,7 @@
           };
           m.groups.push({
             days: [],
+            basis: groupBasis(m, last),
             from: last.from,
             to: last.to,
             count: last.count,
@@ -241,9 +244,18 @@
   }
 
   function weeklyBlock() {
+    var toggle = el("input", { type: "checkbox", onchange: function (e) {
+      state.weekly.enabled = e.target.checked;
+      render();
+    } });
+    toggle.checked = state.weekly.enabled !== false;
     var box = el("div", { cls: "mc-block" }, [
-      el("div", { cls: "mc-h" }, [el("b", { text: "④ 주간 누적 미션 (수~화 완료 건수)" })]),
+      el("div", { cls: "mc-h" }, [el("label", {}, [toggle, el("b", { text: " 주간 누적 미션 (수~화 완료 건수)" })])]),
     ]);
+    if (!toggle.checked) {
+      box.appendChild(el("p", { cls: "c", text: "이번 주에는 게시하지 않습니다." }));
+      return box;
+    }
     var tb = el("table", { cls: "mc-t" }, [
       el(
         "tr",
@@ -305,7 +317,7 @@
     });
     dup.checked = !!r.duplicate;
     return el("div", { cls: "mc-block" }, [
-      el("div", { cls: "mc-h" }, [el("b", { text: "⑤ 추가 혜택 · 공통 조건" })]),
+      el("div", { cls: "mc-h" }, [el("b", { text: "추가 혜택 · 공통 조건" })]),
       el("div", { cls: "mc-grid" }, [
         el("label", {}, [document.createTextNode("친구추천 보상(원) "), numInput(p, "friend", 90)]),
         el("label", {}, [
@@ -483,3 +495,4 @@
       });
   });
 })();
+
