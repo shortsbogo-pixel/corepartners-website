@@ -275,3 +275,86 @@ describe("자정 넘김 올빼미 미션", () => {
     assert.equal(validateMissionConfig(c).ok,false);
   });
 });
+
+describe("행별 데일리·기간합산 혼용", () => {
+  const mixed = () => {
+    const c = clone(DEFAULT_MISSION_CONFIG);
+    c.lunch.enabled = false;
+    c.dinner.enabled = false;
+    c.postlunch.groups = [
+      { days: [1,2,3,4,5], from: "13:00", to: "16:55", count: 9, pay: 4000, basis: "daily" },
+      { days: [0,6], from: "14:00", to: "16:55", count: 9, pay: 6000, basis: "daily" },
+    ];
+    c.owl = { enabled: true, basis: "daily", note: "", groups: [
+      { days: [3,4], from: "20:00", to: "05:59", count: 20, pay: 12000, basis: "sum" },
+      { days: [1,2], from: "20:00", to: "05:59", count: 20, pay: 12000, basis: "sum" },
+      { days: [5,6,0], from: "20:00", to: "05:59", count: 12, pay: 8000, basis: "daily" },
+    ] };
+    c.weekly = { enabled:false, tiers:[] };
+    return c;
+  };
+  it("12월 3주차 설정: 올빼미 48,000원, 포스트런치 32,000원, 총 80,000원", () => {
+    const v = validateMissionConfig(mixed());
+    assert.ok(v.ok);
+    const c = v.config;
+    assert.equal(missionMax(c.owl), 48000);
+    assert.equal(missionMax(c.postlunch), 32000);
+    assert.equal(totalMax(c), 80000);
+    const rows = boardRows(c).filter(r => r.name === "야간 올빼미");
+    assert.deepEqual(rows.map(r=>r.pay), ["합산 20건 12,000", "합산 20건 12,000", "각각 12건 8,000"]);
+    assert.ok(rows.every(r => r.to > 24 && r.tm.includes("익일")));
+    const html = applyMissionConfig(coupang,c);
+    assert.match(html,/수 · 목 합산 · <b>20건/);
+    assert.match(html,/월 · 화 합산 · <b>20건/);
+    assert.match(html,/금 · 토 · 일 <small[^>]*>20:00~익일 05:59<\/small><\/div>\s*<div class="row"><span class="cond">각각 <b>12건/);
+    assert.match(html,/행별 데일리 · 기간합산 지급/);
+    assert.match(html,/<section id="weekly" data-mc-weekly hidden>/);
+    assert.ok(!html.includes("주간 누적 150 → 350건"));
+    assert.match(applyMissionConfig(home,c), /href="\/coupang-plus#weekly" data-mc-weekly hidden/);
+    assert.match(applyMissionConfig(html, DEFAULT_MISSION_CONFIG), /<section id="weekly" data-mc-weekly>/);
+    const ko = missionKnowledgeKo(c);
+    assert.match(ko,/수·목 합산 20건 12,000원/);
+    assert.match(ko,/금·토·일 20:00~익일 05:59 각각 12건 8,000원/);
+    assert.match(ko,/주간 누적 미션 미운영/);
+    assert.match(missionSummaryEn(c),/KRW 12,000 \(combined once per group\)/);
+    assert.match(missionSummaryEn(c),/KRW 8,000 \(per day\)/);
+    assert.ok(!missionSummaryEn(c).includes("Weekly cumulative mission"));
+    assert.ok(parseExtractResponse(JSON.stringify({config:mixed(),period:{start:"2026-12-16",end:"2026-12-22"}})).ok);
+  });
+  it("모든 구간 미션에서 행별 방식과 이전 형식 상속이 동작한다", () => {
+    for (const k of ["lunch","postlunch","dinner","owl"] as const) {
+      const c = clone(DEFAULT_MISSION_CONFIG);
+      c[k] = { enabled:true, basis:"sum", note:"", groups: [
+        {days:[1,2],from:"13:00",to:"15:00",count:5,pay:4000},
+        {days:[3,4,5],from:"13:00",to:"15:00",count:5,pay:6000,basis:"daily"},
+      ]};
+      const v = validateMissionConfig(c);
+      assert.ok(v.ok);
+      assert.equal(missionMax(v.config[k]),22000);
+      assert.deepEqual(v.config[k].groups.map(g=>g.basis),["sum","daily"]);
+      const roundTrip = validateMissionConfig(JSON.parse(JSON.stringify(v.config)));
+      assert.ok(roundTrip.ok);
+      assert.equal(missionMax(roundTrip.config[k]),22000);
+    }
+  });
+  it("기존 미션 최대 금액을 보존하며 잘못된 행별 지급 방식은 거절한다", () => {
+    const old=validateMissionConfig(DEFAULT_MISSION_CONFIG);
+    assert.ok(old.ok);
+    assert.equal(totalMax(old.config),282000);
+    assert.equal(old.config.owl.groups[0].basis,"sum");
+    const bad = mixed() as any;
+    bad.owl.groups[0].basis = "invalid";
+    assert.equal(validateMissionConfig(bad).ok,false);
+  });
+  it("주간 누적 끄기는 기존 단계 보존·합계 제외, 켜면 기존 단계 검증", () => {
+    const c=clone(DEFAULT_MISSION_CONFIG);
+    c.weekly.enabled=false;
+    const v=validateMissionConfig(c);
+    assert.ok(v.ok);
+    assert.equal(v.config.weekly.tiers.length,6);
+    assert.equal(totalMax(v.config),162000);
+    c.weekly.enabled=true;
+    c.weekly.tiers=[];
+    assert.equal(validateMissionConfig(c).ok,false);
+  });
+});

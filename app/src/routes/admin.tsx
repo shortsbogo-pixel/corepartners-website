@@ -310,7 +310,7 @@ export const Route = createFileRoute("/admin")({
 <label class="c">시작 <input type="date" name="start" value="${esc(promoMeta.start ?? "")}" class="mc-in"></label>
 <label class="c">종료 <input type="date" name="end" value="${esc(endDate)}" class="mc-in"></label>
 </div>
-<p class="c">올빼미: 종료 시간이 시작보다 이르면 익일 종료로 적용합니다(시작 요일 기준).</p>
+<p class="c">지급 방식은 각 행마다 선택합니다. 데일리: 선택한 요일마다 개별 지급 · 기간합산: 선택한 요일 합산 후 한 번 지급. 올빼미 종료 시간이 시작보다 이르면 익일 종료로 적용합니다(시작 요일 기준).</p>
 <div id="mcEditor"></div>
 <input type="hidden" name="missions_json" id="mcJson">
 <label class="mc-confirm"><input type="checkbox" name="confirm" value="1" id="mcConfirm"> 배너와 미션 조건(건수·금액·시간)을 대조해 확인했습니다. 저장하면 사이트와 챗봇에 그대로 게시됩니다.</label>
@@ -320,7 +320,7 @@ export const Route = createFileRoute("/admin")({
 <img class="promo-prev" src="/promo-banner?t=${Date.now()}" alt="현재 프로모션 배너">
 </div>
 <script type="application/json" id="mcData">${mcData}</script>
-<script src="/assets/admin-mission.js?v=4"></script>`;
+<script src="/assets/admin-mission.js?v=5"></script>`;
         const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>지원·문의 접수 관리 · 코아파트너스</title><style>
 body{font-family:system-ui,'Malgun Gothic',sans-serif;background:#0b1a38;color:#eef3fc;margin:0;padding:22px}
 h1{font-size:20px;margin:0 0 4px}
@@ -376,7 +376,9 @@ tr.st-hold td:first-child{border-left:3px solid #8b9cbe}
 .mc-ai{background:#3b2f0b;border:1px solid #fbbf24;color:#fde68a;border-radius:9px;padding:9px 12px;font-size:13px;margin:0 0 10px}
 .mc-block{background:#0f2244;border:1px solid #26436f;border-radius:10px;padding:12px 14px;margin:0 0 10px}
 .mc-h{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.mc-table-wrap{max-width:100%;overflow-x:auto}
 .mc-t{width:auto;font-size:12.5px;margin:4px 0}
+.mc-basis{min-width:128px;white-space:nowrap}
 .mc-t th{position:static;background:#152a4e}
 .mc-t td,.mc-t th{padding:6px 8px}
 .mc-days label{margin-right:6px;white-space:nowrap;font-size:12.5px}
@@ -447,3 +449,4 @@ ${pagerHtml}
     },
   },
 });
+
