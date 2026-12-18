@@ -1,0 +1,81 @@
+import { describe, expect, test } from "bun:test";
+import fs from "node:fs";
+import path from "node:path";
+import { renderErrorPage } from "../src/lib/error-page";
+
+const APP_DIR = path.resolve(import.meta.dir, "..");
+const SITE_DIR = path.join(APP_DIR, "src", "site");
+
+const PUBLIC_PAGES = [
+  { file: "home.html", canonical: "https://corepartners.kr/" },
+  { file: "about.html", canonical: "https://corepartners.kr/about" },
+  { file: "center.html", canonical: "https://corepartners.kr/center" },
+  { file: "coupang.html", canonical: "https://corepartners.kr/coupang-plus" },
+  { file: "docs.html", canonical: "https://corepartners.kr/docs" },
+  { file: "privacy.html", canonical: "https://corepartners.kr/privacy" },
+  { file: "rent.html", canonical: "https://corepartners.kr/rent" },
+  { file: "store.html", canonical: "https://corepartners.kr/store" },
+] as const;
+
+describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 브랜딩 회귀 검증", () => {
+  test("1. 프로덕션 셸(__root.tsx, vite.config.ts)에 미사용 Higgsfield 런타임·브랜딩이 남지 않는다", () => {
+    const rootTsx = fs.readFileSync(path.join(APP_DIR, "src", "routes", "__root.tsx"), "utf8");
+    const viteCfg = fs.readFileSync(path.join(APP_DIR, "vite.config.ts"), "utf8");
+
+    expect(rootTsx).not.toContain("@higgsfield/quanta");
+    expect(rootTsx).not.toContain("design-inspector/runtime");
+    expect(rootTsx).not.toContain("Higgsfield App");
+    expect(rootTsx).not.toContain("@Higgsfield");
+    expect(rootTsx).toContain('<html lang="ko">');
+    expect(rootTsx).toContain("페이지를 찾을 수 없습니다");
+
+    expect(viteCfg).not.toContain("higgsfieldDesignInspectorVitePlugin");
+    expect(viteCfg).not.toContain("higgsfieldDesignSourceBabelPlugin");
+  });
+
+  test("2. SSR 비상 오류 페이지(error-page.ts)가 한국어 코아파트너스 브랜딩 및 noindex를 포함한다", () => {
+    const html = renderErrorPage();
+    expect(html).toContain('<html lang="ko">');
+    expect(html).toContain('name="robots" content="noindex, nofollow"');
+    expect(html).toContain("코아파트너스");
+    expect(html).toContain("042-672-0901");
+  });
+
+  test("3. 8대 공개 HTML 페이지 모두 한국어 선언, 고유 title, 고유 og:title, canonical, viewport를 갖춘다", () => {
+    const seenTitles = new Set<string>();
+    const seenOgTitles = new Set<string>();
+
+    for (const page of PUBLIC_PAGES) {
+      const html = fs.readFileSync(path.join(SITE_DIR, page.file), "utf8");
+      expect(html).toMatch(/<html\s+lang="ko"/i);
+      expect(html).toContain(`<link rel="canonical" href="${page.canonical}">`);
+      expect(html).toContain('name="viewport"');
+
+      const titleMatch = /<title>([^<]+)<\/title>/i.exec(html);
+      expect(titleMatch?.[1]).toBeTruthy();
+      seenTitles.add(titleMatch![1]!.trim());
+
+      const ogTitleMatch = /<meta\s+property="og:title"\s+content="([^"]+)"/i.exec(html);
+      expect(ogTitleMatch?.[1]).toBeTruthy();
+      seenOgTitles.add(ogTitleMatch![1]!.trim());
+    }
+
+    expect(seenTitles.size).toBe(PUBLIC_PAGES.length);
+    expect(seenOgTitles.size).toBe(PUBLIC_PAGES.length);
+  });
+
+  test("4. robots.txt는 /admin 및 /api/ 크롤링을 차단하고 sitemap.xml은 8개 canonical URL을 포함한다", () => {
+    const robotsSrc = fs.readFileSync(path.join(APP_DIR, "src", "routes", "robots[.]txt.ts"), "utf8");
+    const sitemapSrc = fs.readFileSync(path.join(APP_DIR, "src", "routes", "sitemap[.]xml.ts"), "utf8");
+
+    expect(robotsSrc).toContain("Disallow: /admin");
+    expect(robotsSrc).toContain("Disallow: /api/");
+    expect(robotsSrc).toContain("Sitemap: ${SITE}/sitemap.xml");
+
+    for (const page of PUBLIC_PAGES) {
+      const pathPart = page.canonical.replace("https://corepartners.kr", "");
+      expect(sitemapSrc).toContain(`path: '${pathPart}'`);
+    }
+    expect(sitemapSrc).not.toContain("/admin");
+  });
+});

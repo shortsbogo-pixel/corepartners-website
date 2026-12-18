@@ -5,7 +5,7 @@ import { loadMissionConfig } from "../lib/mission-config.server";
 const BODY = `# CORE PARTNERS · 코아파트너스
 
 Official website: https://corepartners.kr/
-Last updated: 2026-09-21
+Last updated: 2026-12-19
 Location: Daejeon, South Korea
 Primary language: Korean
 
