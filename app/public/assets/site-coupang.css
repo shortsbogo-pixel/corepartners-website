@@ -1,9 +1,9 @@
 /* corepartners.kr — 쿠팡 모집 페이지 전용 · 구조 정리 단계에서 인라인 <style>에서 추출. 편집은 이 파일에서. */
-/* E안 나이트 구역 토큰 — E-1: 정의만, 미참조. 사용처는 .msb 구역 한정 예정 */
-:root{--night-bg:#0A1526; --night-card:#122036; --night-txt:#E8ECF3; --night-mut:#9AA7BC; --night-gold:#E8B84B; --night-teal:#59D6CC}
+/* 컬러안 B 나이트 구역 토큰 — Royal Navy × Electric Cobalt & Ice Silver */
+:root{--night-bg:#07132A; --night-card:#0F2347; --night-txt:#EFF6FF; --night-mut:#A9BDD9; --night-gold:#60A5FA; --night-teal:#38BDF8}
 /* top bar variant */
 /* hero */
-.chip{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:750;color:var(--navy);background:var(--surface);border:1px solid var(--line-2);padding:7px 14px;border-radius:var(--r-pill);letter-spacing:.2px;box-shadow:var(--shadow)}
+.chip{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:750;color:#BFDBFE;background:rgba(96,165,250,.14);border:1px solid rgba(96,165,250,.36);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:7px 14px;border-radius:var(--r-pill);letter-spacing:.2px;box-shadow:0 4px 18px rgba(7,19,42,.24)}
 /* E-6b: coupang 섹션 배경 리듬 */
 #film{background:var(--surface)}
 #benefits{background:var(--bg)}
@@ -16,9 +16,7 @@
 #start{background:var(--surface)}
 #faq{background:var(--bg)}
 #apply{background:var(--surface)}
-.hero .btn-primary{background:var(--ink);color:#fff;box-shadow:var(--elev-btn)}
-.hero .btn-primary:hover{background:var(--ink-2)}
-.chip .dot{width:7px;height:7px;border-radius:50%;background:var(--lime);box-shadow:var(--glow-lime);animation:pulse 2s infinite}
+.chip .dot{width:7px;height:7px;border-radius:50%;background:#38BDF8;box-shadow:0 0 10px rgba(56,189,248,.88);animation:pulse 2s infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
 .hero h1 .gold{color:var(--ink-gold);background:none}
 .feat-row{margin-top:24px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
@@ -60,7 +58,7 @@
 .tier .bar i{position:absolute;inset:0;width:var(--w,0%);border-radius:var(--r-pill);background:linear-gradient(90deg,var(--navy-2),#4a76c4)}
 .tier .plus{position:relative;font-size:15.5px;font-weight:850;color:var(--navy-2);white-space:nowrap}
 .tier.max{border-color:var(--revenue-line);background:var(--revenue-soft)}
-.tier.max .bar i{background:linear-gradient(90deg,#b8860b,#e6c261)}
+.tier.max .bar i{background:linear-gradient(90deg,#2563EB,#60A5FA)}
 .tier.max .plus{color:var(--revenue)}
 .jackpot{margin-top:14px;position:relative;text-align:center;border-radius:var(--r-md);padding:24px 18px;background:var(--revenue-soft);border:1.5px solid var(--revenue-line)}
 .jackpot .trophy{font-size:34px}
@@ -146,8 +144,8 @@
 .bitem h4{font-size:15px;font-weight:800;letter-spacing:-.015em;color:var(--navy)}
 .bitem p{font-size:12.5px;color:var(--txt-2);margin-top:2px}
 
-/* apply — navy panel + gold headline over brand photo */
-.apply{position:relative;border-radius:var(--r-xl);padding:32px 22px;text-align:center;overflow:hidden;background:linear-gradient(rgba(17,42,80,.88),rgba(10,28,54,.94)),url('/assets/cut01-rider-city.webp') center 20%/cover no-repeat,var(--navy);box-shadow:var(--shadow-lg)}
+/* apply — Royal Navy panel + ice cobalt headline over brand photo */
+.apply{position:relative;border-radius:var(--r-xl);padding:32px 22px;text-align:center;overflow:hidden;background:linear-gradient(rgba(7,19,42,.88),rgba(7,19,42,.95)),url('/assets/cut01-rider-city.webp') center 20%/cover no-repeat,var(--navy);box-shadow:var(--shadow-lg)}
 .apply h3{font-size:23px;font-weight:900;letter-spacing:-.03em;color:var(--ink-gold)}
 .apply .slogan{font-size:13.5px;color:#c6d5f2;font-weight:550;margin-top:8px;margin-bottom:22px}
 .calls{display:grid;gap:9px;max-width:420px;margin:0 auto}
@@ -175,8 +173,8 @@
 @media(max-width:560px){.frow{grid-template-columns:1fr}}
 .submitbtn{width:100%;margin-top:6px;background:var(--ink);color:#fff;font-weight:850;font-size:16px;padding:17px;border:none;border-radius:var(--r-md);cursor:pointer;box-shadow:var(--elev-btn);transition:transform .15s var(--ease),background .15s}
 .submitbtn:hover{background:var(--ink-2)}
-#apply .submitbtn{background:var(--action);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink),var(--elev-btn)}
-#apply .submitbtn:hover{background:var(--action-hover)}
+#apply .submitbtn{background:linear-gradient(135deg,#3B82F6 0%,#2563EB 100%);color:#fff;box-shadow:var(--elev-btn)}
+#apply .submitbtn:hover{background:#1D4ED8}
 .submitbtn:active{transform:scale(.98)}
 .submitbtn:disabled{opacity:.6}
 .formnote{font-size:11.5px;color:var(--muted);margin-top:12px;line-height:1.6;text-align:center}
@@ -244,10 +242,10 @@
 .msb-lab .tm{display:block;font-family:var(--font-display);font-size:13px;font-weight:800;color:var(--night-txt);font-variant-numeric:tabular-nums;letter-spacing:0}
 .msb-lab .py{display:block;font-family:var(--font-body);font-size:11.5px;font-weight:600;color:var(--night-mut);font-variant-numeric:tabular-nums;letter-spacing:0}
 .msb-track{position:relative;height:34px;background:var(--night-card);box-shadow:inset 0 0 0 1px rgba(255,255,255,.34);border-radius:var(--r-xs)}
-.msb-bar{position:absolute;top:5px;bottom:5px;background:linear-gradient(180deg,rgba(232,184,75,.32),rgba(232,184,75,.15));border:1px solid rgba(232,184,75,.42);border-left:3px solid var(--night-gold);border-radius:var(--r-xs)}
+.msb-bar{position:absolute;top:5px;bottom:5px;background:linear-gradient(180deg,rgba(96,165,250,.34),rgba(37,99,235,.16));border:1px solid rgba(96,165,250,.48);border-left:3px solid var(--night-gold);border-radius:var(--r-xs)}
 .msb-row.off{opacity:.38}
-.msb-row.live .msb-bar{background:linear-gradient(180deg,rgba(209,254,23,.34),rgba(209,254,23,.15));border-color:rgba(209,254,23,.6);border-left-color:var(--lime)}
-.msb-row.live .msb-lab,.msb-row.live .msb-lab .tm{color:var(--lime)}
+.msb-row.live .msb-bar{background:linear-gradient(180deg,rgba(56,189,248,.38),rgba(14,165,233,.18));border-color:rgba(56,189,248,.68);border-left-color:var(--night-teal)}
+.msb-row.live .msb-lab,.msb-row.live .msb-lab .tm{color:#7DD3FC}
 .msb-row.std .msb-lab{color:var(--night-txt)}
 .msb-row.std .msb-lab .tm{color:var(--night-mut)}
 .msb-ghost{position:absolute;inset:4px;border:1px dashed rgba(255,255,255,.22);border-radius:var(--r-xs);display:flex;align-items:center;justify-content:center;font-size:11.5px;color:var(--night-mut);text-align:center;padding:0 8px}

@@ -1,28 +1,28 @@
 /* corepartners.kr — 공용 스타일 · 구조 정리 단계에서 인라인 <style>에서 추출. 편집은 이 파일에서. */
 
 :root{
-  --navy:#0e2647; --navy-2:#173a6e; --navy-deep:#0a1c36; --navy-soft:#eef2f9;
+  --navy:#0B1D3B; --navy-2:#16376B; --navy-deep:#07132A; --navy-soft:#EDF3FC;
   --err:#c0392b;
-  --blue:#2563eb; --blue-soft:#eaf1fe;
-  --teal:#0d9d92;--teal-2:#0a716a; --teal-soft:#e5f6f4;
-  --gold:#c9930a; --gold-2:#8f6a00; --gold-soft:#fdf6e1; --gold-line:#e6c261;
-  --lime:#d1fe17; --lime-2:#b8e000; --lime-soft:#f4ffd0;
-  --bg:#F0EEE9; --bg-2:#f5f9f9; --tint:#f2f8f8;
-  --txt:#1d2434; --txt-2:#49536a; --mut:#5f6a80; --mut-2:#677084;
-  --line:#DEDAD1; --line-2:#d6dee0;
+  --blue:#2563EB; --blue-soft:#EAF1FE;
+  --teal:#0284C7;--teal-2:#0369A1; --teal-soft:#E0F2FE;
+  --gold:#1D4ED8; --gold-2:#1E40AF; --gold-soft:#EFF6FF; --gold-line:#93C5FD;
+  --lime:#38BDF8; --lime-2:#0EA5E9; --lime-soft:#E0F2FE;
+  --bg:#F4F7FB; --bg-2:#F0F5FC; --tint:#EEF4FC;
+  --txt:#0B1D3B; --txt-2:#465770; --mut:#5A6B84; --mut-2:#64748B;
+  --line:#DCE4F0; --line-2:#CFD9E8;
   --acc:var(--navy); --acc-2:var(--navy-2); --acc-soft:var(--navy-soft);
-  --r-lg:18px; --r-md:14px; --r-sm:12px;--elev-btn:0 9px 22px rgba(14,38,71,.26);--elev-gold:0 8px 20px rgba(184,134,11,.30);--elev-media:0 8px 20px rgba(0,0,0,.28);--glow-lime:0 0 9px rgba(209,254,23,.88);--r-xs:9px;--r-xl:22px;--r-pill:999px; --maxw:1080px;
+  --r-lg:18px; --r-md:14px; --r-sm:12px;--elev-btn:0 10px 26px rgba(37,99,235,.30);--elev-gold:0 10px 24px rgba(37,99,235,.26);--elev-media:0 8px 20px rgba(7,19,42,.32);--glow-lime:0 0 10px rgba(56,189,248,.88);--r-xs:9px;--r-xl:22px;--r-pill:999px; --maxw:1080px;
   --ease:cubic-bezier(.22,.68,0,1);
-  --shadow:0 2px 9px rgba(14,38,71,.045);
-  --shadow-lg:0 14px 32px rgba(14,38,71,.10);
-  /* E안 「Core Shift」 토큰 — E-2부터 순차 참조 */
-  --ink:#0B1F3A; --ink-2:#14315C; --body:#232B36; --muted:#5B6675;
+  --shadow:0 2px 10px rgba(11,29,59,.05);
+  --shadow-lg:0 14px 34px rgba(11,29,59,.10);
+  /* 컬러안 B — Royal Navy × Electric Cobalt & Ice Silver */
+  --ink:#07132A; --ink-2:#0E244D; --body:#1C293D; --muted:#5A6B84;
   --surface:#FFFFFF; --section-alt:#FFFFFF;
-  --ink-muted:#9AA7BC; --ink-gold:#E8B84B;
-  --action:#D1FE17; --action-hover:#BCE80F;
-  --revenue:#7A5A05; --service:#0B6B6A;
-  --control-line:#7B8494;
-  --revenue-soft:#FDF6E1; --revenue-line:#A57B0E; --required:#7A5A05;
+  --ink-muted:#B4C5DF; --ink-gold:#60A5FA;
+  --action:#2563EB; --action-hover:#1D4ED8;
+  --revenue:#1D4ED8; --service:#0284C7;
+  --control-line:#7B8DA6;
+  --revenue-soft:#EFF6FF; --revenue-line:#60A5FA; --required:#1D4ED8;
 }
 *{margin:0;padding:0;box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
@@ -33,41 +33,57 @@ a{color:inherit;text-decoration:none}
 .tnum{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 
 /* content color codes: rider red / store-settle blue / center teal / brand navy */
-.t-rider{--acc:var(--gold);--acc-2:#8f6a00;--acc-soft:var(--gold-soft)}
-.t-store{--acc:var(--blue);--acc-2:#1d4fc4;--acc-soft:var(--blue-soft)}
-/* P0 — 원색 대비가 낮은 테마(골드·틸)에서는 텍스트에 acc-2 사용 */
+.t-rider{--acc:var(--gold);--acc-2:#1E40AF;--acc-soft:var(--gold-soft)}
+.t-store{--acc:var(--blue);--acc-2:#1D4ED8;--acc-soft:var(--blue-soft)}
+/* P0 — 원색 대비가 낮은 테마에서는 텍스트에 acc-2 사용 */
 .t-center .sec-kicker,.t-rider .sec-kicker,.t-store .sec-kicker{color:var(--acc-2)}
 
-.t-center{--acc:var(--teal);--acc-2:#0a716a;--acc-soft:var(--teal-soft)}
-.t-brand{--acc:var(--navy);--acc-2:#173a6e;--acc-soft:var(--navy-soft)}
+.t-center{--acc:var(--teal);--acc-2:#0369A1;--acc-soft:var(--teal-soft)}
+.t-brand{--acc:var(--navy);--acc-2:#16376B;--acc-soft:var(--navy-soft)}
 
-/* top bar — navy backbone */
-.topbar{position:sticky;top:0;z-index:40;background:var(--ink);border-bottom:1px solid rgba(255,255,255,.08);box-shadow:0 2px 12px rgba(10,28,54,.18)}
+/* top bar — Royal Navy glass backbone */
+.topbar{position:sticky;top:0;z-index:40;background:rgba(7,19,42,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(147,197,253,.14);box-shadow:0 4px 18px rgba(7,19,42,.24)}
 .topbar .wrap{display:flex;align-items:center;height:64px;gap:2px}
 .logo{display:flex;align-items:center;gap:10px}
-.logo .mark{width:46px;height:46px;border-radius:var(--r-sm);display:grid;place-items:center;font-size:13px;font-weight:800;color:var(--ink);background:#fff;box-shadow:inset 0 0 0 2px rgba(11,31,58,.10)}
+.logo .mark{width:46px;height:46px;border-radius:var(--r-sm);display:grid;place-items:center;font-size:13px;font-weight:800;color:var(--ink);background:#fff;box-shadow:inset 0 0 0 2px rgba(7,19,42,.08)}
 .logo .nm{font-weight:800;font-size:16px;letter-spacing:.3px;line-height:1.12;color:#fff}
 .logo .nm small{display:block;font-size:11px;color:var(--ink-muted);font-weight:600;letter-spacing:.5px}
 .gnb{margin-left:auto;display:flex;align-items:center;gap:17px}
 .gnb a.mn{font-size:13.5px;font-weight:650;color:var(--ink-muted);transition:color .15s;white-space:nowrap}
-.gnb a.mn-strong{color:var(--ink-gold);font-weight:800}
+.gnb a.mn-strong{color:#93C5FD;font-weight:800}
 .gnb a.mn-strong:hover{color:#fff}
 .gnb a.mn:hover{color:#fff}
-.gnb .cta{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;color:#fff;background:transparent;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.45);padding:9px 16px;border-radius:var(--r-pill);transition:background .15s,color .15s,box-shadow .15s}
+.gnb .cta{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;color:#fff;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1.5px rgba(147,197,253,.38);padding:9px 16px;border-radius:var(--r-pill);transition:background .15s,color .15s,box-shadow .15s}
 .gnb .cta:hover{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.5px #fff}
 @media(max-width:720px){}
 
-/* hero — white, trust first */
-.hero{position:relative;padding:56px 0 42px;text-align:center;background:var(--ink);overflow:hidden;overflow:clip;overflow-clip-margin:24px}
-.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:750;color:var(--navy);background:#fff;border:1px solid var(--line-2);padding:8px 16px;border-radius:var(--r-pill);box-shadow:var(--shadow)}
-.eyebrow .dot{width:7px;height:7px;border-radius:50%;background:var(--lime);box-shadow:var(--glow-lime);animation:p 2s infinite}
+/* hero — Royal Navy × Electric Cobalt + Motion 1 (Light Sweep & Mobility Network) */
+.hero{position:relative;padding:56px 0 42px;text-align:center;background:linear-gradient(160deg,#07132A 0%,#0E244D 58%,#071530 100%);overflow:hidden;overflow:clip;overflow-clip-margin:24px}
+.hero::before{content:"";position:absolute;top:-120px;left:50%;transform:translateX(-50%);width:620px;height:320px;border-radius:50%;background:radial-gradient(circle,rgba(59,130,246,.36) 0%,rgba(14,165,233,.16) 48%,transparent 72%);filter:blur(48px);pointer-events:none;z-index:0}
+.hero .wrap{position:relative;z-index:2}
+.hero-fx-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:750;color:#BFDBFE;background:rgba(96,165,250,.14);border:1px solid rgba(96,165,250,.36);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:8px 16px;border-radius:var(--r-pill);box-shadow:0 4px 18px rgba(7,19,42,.24)}
+.eyebrow .dot{width:7px;height:7px;border-radius:50%;background:#38BDF8;box-shadow:0 0 10px rgba(56,189,248,.88);animation:p 2s infinite}
 @keyframes p{0%,100%{opacity:1}50%{opacity:.4}}
+@keyframes cpShimmer{0%,15%{background-position:100% 50%}55%,70%{background-position:0% 50%}100%{background-position:100% 50%}}
+@keyframes cpBtnShine{0%,55%{left:-65%}85%,100%{left:140%}}
 .hero h1{margin-top:22px;font-size:clamp(29px,8vw,54px);font-weight:850;line-height:1.16;letter-spacing:-.04em;color:#fff}
-.hero h1 .grad{color:var(--ink-gold);background:none}
+.hero h1 .grad{background:linear-gradient(105deg,#E0F2FE 0%,#60A5FA 42%,#BAE6FD 60%,#60A5FA 100%);background-size:240% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:cpShimmer 5s ease-in-out infinite}
 .hero .sub{margin:18px auto 0;color:var(--ink-muted);font-size:clamp(15.5px,3.8vw,18px);font-weight:500;max-width:38ch;line-height:1.6}
-/* E-3b: 잉크→클라우드 전이를 .sub 뒤에 동적 앵커 — 흐름 48px(잉크 안전 12 + 전이 24 + 클라우드 안전 12) */
-.hero .sub::after{content:"";display:block;height:28px;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);background:linear-gradient(180deg,var(--ink) 0,var(--ink) 8px,var(--surface) 20px,var(--surface) 28px);box-shadow:0 1000px 0 1000px var(--surface);pointer-events:none}
+/* 서브페이지용 잉크→클라우드 전이 앵커 */
+.hero .sub::after{content:"";display:block;height:28px;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);background:linear-gradient(180deg,#071530 0,#071530 8px,var(--surface) 20px,var(--surface) 28px);box-shadow:0 1000px 0 1000px var(--surface);pointer-events:none}
 .hero .sub + *{margin-top:0}
+/* 홈 전용 통합 다크 글래스 히어로 */
+.hero.hero-home{padding:52px 0 46px}
+.hero.hero-home .sub::after{display:none}
+.hero.hero-home .trust .b{color:#EFF6FF;background:rgba(255,255,255,.07);border:1px solid rgba(147,197,253,.24);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:none}
+.hero.hero-home .trust .b .ck{color:#38BDF8}
+.hero.hero-home .trust .b svg.i{color:#38BDF8}
+.hero.hero-home .btn-ghost{background:rgba(255,255,255,.07);color:#fff;border:1.5px solid rgba(255,255,255,.28);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.hero.hero-home .btn-ghost:hover{background:rgba(255,255,255,.15);border-color:rgba(147,197,253,.55)}
+.hero.hero-home .mstrip{background:rgba(255,255,255,.065);border:1px solid rgba(96,165,250,.30);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 12px 28px rgba(7,19,42,.26)}
+.hero.hero-home .mstrip .ms-tag{background:rgba(56,189,248,.22);color:#E0F2FE}
+.hero.hero-home .mstrip .ms-go{color:#93C5FD}
 .trust{margin-top:24px;display:flex;flex-wrap:wrap;gap:9px;justify-content:center}
 .trust .b{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:750;color:var(--txt);background:#fff;border:1px solid var(--line-2);padding:9px 14px;border-radius:var(--r-pill);box-shadow:var(--shadow)}
 .trust .b .ck{color:#16a34a;font-weight:900}
@@ -112,9 +128,10 @@ header.hero+section{padding-top:38px}
 .btn-primary:hover{background:var(--ink-2)}
 .btn-ghost{background:var(--surface);color:var(--ink);border:1.5px solid var(--control-line)}
 .btn-ghost:hover{background:var(--bg)}
-/* E-4a 주 CTA: 라임 배경은 라이트 표면 위 면대비가 1.01이라 --ink 1.5px inset 링으로 경계 확보 */
-.hero .btn-primary{background:var(--action);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink),var(--elev-btn)}
-.hero .btn-primary:hover{background:var(--action-hover)}
+/* 히어로 주 CTA — Electric Cobalt 그라데이션 + 광택 스윕 */
+.hero .btn-primary{position:relative;overflow:hidden;background:linear-gradient(135deg,#3B82F6 0%,#2563EB 100%);color:#fff;border:1px solid rgba(147,197,253,.35);box-shadow:0 10px 26px rgba(37,99,235,.36)}
+.hero .btn-primary::after{content:"";position:absolute;inset:-40% auto -40% -65%;width:45%;background:linear-gradient(110deg,transparent 0%,rgba(255,255,255,.38) 50%,transparent 100%);transform:skewX(-22deg);pointer-events:none;animation:cpBtnShine 4.4s ease-in-out infinite}
+.hero .btn-primary:hover{background:linear-gradient(135deg,#2563EB 0%,#1D4ED8 100%)}
 .hero-cta{margin-top:28px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
 
 /* footer — navy backbone */
@@ -158,7 +175,7 @@ footer a{color:#d6e2f8;text-decoration:underline;text-underline-offset:2px}
 .field input:focus-visible,.field select:focus-visible,.field textarea:focus-visible,.ifield input:focus-visible,.ifield select:focus-visible,.ifield textarea:focus-visible{outline:3px solid var(--navy);outline-offset:1px;border-color:var(--navy-2)}
 .sos :focus-visible{outline-color:#fff}
 @media (prefers-contrast:more){:focus-visible{outline-width:4px}}
-@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}.hero h1 .grad,.hero .btn-primary::after,.eyebrow .dot{animation:none}.hero h1 .grad{background-position:0% 50%}.hero .btn-primary::after{opacity:0}}
 
 /* hamburger + accordion menu */
 .menu-toggle{margin-left:6px;width:38px;height:38px;flex:none;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);border-radius:var(--r-sm);display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer}
@@ -205,6 +222,7 @@ img.mark{display:block}
 @media(max-width:640px){
 section{padding:32px 0 4px}
 .hero{padding:38px 0 14px}
+.hero.hero-home{padding:36px 0 34px}
 .hero .sub{font-size:15px}
 .sec-head{margin-bottom:18px}
 .stats{margin-top:16px}
@@ -403,8 +421,8 @@ section[id]{scroll-margin-top:74px}
 .svc .go{margin-top:15px;display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:850;color:var(--acc-2)}
 .svc.feature{grid-column:1/-1;background:linear-gradient(135deg,var(--acc-soft),#fff 55%)}
 
-/* recruit banner — navy card + gold headline (signature) */
-.recruit{position:relative;border-radius:var(--r-xl);padding:36px 22px;text-align:center;overflow:hidden;background:linear-gradient(rgba(17,42,80,.9),rgba(10,28,54,.94)),url('/assets/cut09-rider-stand.webp') center 24%/cover no-repeat,var(--navy);border:1px solid var(--navy);box-shadow:var(--shadow-lg)}
+/* recruit banner — Royal Navy card + ice cobalt headline (signature) */
+.recruit{position:relative;border-radius:var(--r-xl);padding:36px 22px;text-align:center;overflow:hidden;background:linear-gradient(rgba(7,19,42,.88),rgba(7,19,42,.95)),url('/assets/cut09-rider-stand.webp') center 24%/cover no-repeat,var(--navy);border:1px solid rgba(96,165,250,.22);box-shadow:var(--shadow-lg)}
 .recruit .rk{font-size:13px;font-weight:800;color:var(--ink-gold)}
 .recruit h3{margin-top:10px;font-size:clamp(25px,6.2vw,34px);font-weight:900;letter-spacing:-.03em;color:#fff;line-height:1.22}
 .recruit h3 b{color:var(--ink-gold)}

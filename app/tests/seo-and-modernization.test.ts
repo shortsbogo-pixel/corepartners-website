@@ -93,4 +93,37 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
     );
     expect(secHeaders).toContain("font-src 'self' data:");
   });
+
+  test("6. 컬러안 B(Royal Navy × Electric Cobalt)와 모션 1(네트워크·라이트 스윕)이 반영되고 구형 라임 색상이 제거되었다", () => {
+    const commonCss = fs.readFileSync(
+      path.join(APP_DIR, "public", "assets", "site-common.css"),
+      "utf8",
+    );
+    const coupangCss = fs.readFileSync(
+      path.join(APP_DIR, "public", "assets", "site-coupang.css"),
+      "utf8",
+    );
+    const homeHtml = fs.readFileSync(path.join(SITE_DIR, "home.html"), "utf8");
+
+    expect(commonCss).toContain("#07132A");
+    expect(commonCss).toContain("#2563EB");
+    expect(commonCss).toContain("#60A5FA");
+    expect(commonCss).toContain("cpShimmer");
+    expect(commonCss).toContain("cpBtnShine");
+    expect(commonCss).toContain("prefers-reduced-motion");
+    expect(commonCss.toLowerCase()).not.toContain("#d1fe17");
+    expect(coupangCss.toLowerCase()).not.toContain("#d1fe17");
+
+    expect(homeHtml).toContain("hero-home");
+    expect(homeHtml).toContain("heroFxCanvas");
+    expect(homeHtml).toContain("prefers-reduced-motion");
+
+    for (const page of PUBLIC_PAGES) {
+      const html = fs.readFileSync(path.join(SITE_DIR, page.file), "utf8");
+      expect(html.toLowerCase()).not.toContain("#d1fe17");
+      if (page.file !== "privacy.html") {
+        expect(html).toContain("site-common.css?v=20261219b1");
+      }
+    }
+  });
 });
