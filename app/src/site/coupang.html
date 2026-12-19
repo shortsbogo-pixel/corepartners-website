@@ -757,14 +757,77 @@ document.addEventListener('click',function(e){
         pend={};})
       .catch(function(){tp.remove();flow=null;pend={};add('bot','연결이 원활하지 않아요. {{CALL}}');});
   }
+  function cleanStream(s){
+    return s.replace(/\{\{APPLY\}\}/g,'').replace(/\{\{CALL\}\}/g,'').replace(/\{\{?[A-Z_]*$/,'').replace(/\*\*/g,'').replace(/^\s{0,3}#{1,6}\s*/gm,'').replace(/(^|\n)\s*[-*•]\s+/g,'$1· ').replace(/(^|\n)\s*\d+\.\s+/g,'$1· ');
+  }
+  function renderBot(el,text){
+    var hasApply=text.indexOf('{{APPLY}}')>-1, hasCall=text.indexOf('{{CALL}}')>-1;
+    el.innerHTML=esc(text.replace(/\{\{APPLY\}\}/g,'').replace(/\{\{CALL\}\}/g,'').trim());
+    if(hasApply||hasCall){
+      var row=document.createElement('div');row.className='cw-acts';
+      if(hasApply){
+        row.appendChild(actBtn('cw-apply',' 온라인 지원 폼 열기',null,'/coupang-plus#apply-form'));
+        row.appendChild(actBtn('cw-apply cw-now','채팅으로 바로 접수',startApply));
+      }
+      if(hasCall){row.appendChild(actBtn('cw-apply cw-callb','전화 042-672-0901',null,'tel:0426720901'));}
+      el.appendChild(row);
+    }
+    msgs.scrollTop=msgs.scrollHeight;
+  }
   function ask(q){
     if(busy||!q)return;busy=true;send.disabled=true;
     add('me',q);hist.push({role:'user',content:q});input.value='';
-    var tp=typing();
-    fetch('/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({messages:hist.slice(-12),session:sid})})
-      .then(function(r){return r.json()})
-      .then(function(d){tp.remove();var rep=(d&&d.reply)||'죄송해요, 다시 시도해 주세요.';add('bot',rep);hist.push({role:'assistant',content:rep.replace(/\{\{(APPLY|CALL)\}\}/g,'')});})
-      .catch(function(){tp.remove();add('bot','연결이 원활하지 않아요. 042-672-0901로 전화 주세요.');})
+    var tp=typing(),canStream=typeof ReadableStream!=='undefined'&&typeof TextDecoder!=='undefined';
+    var bubble=null,raw='',doneRep='',lineBuf='';
+    fetch('/api/chat',{
+      method:'POST',
+      headers:{'content-type':'application/json','accept':'text/event-stream, application/json'},
+      body:JSON.stringify({messages:hist.slice(-12),session:sid,page:location.pathname,stream:canStream})
+    })
+      .then(function(r){
+        var ct=(r.headers.get('content-type')||'').toLowerCase();
+        if(ct.indexOf('text/event-stream')===-1||!r.body||!r.body.getReader){
+          return r.json().then(function(d){
+            tp.remove();var rep=(d&&d.reply)||'죄송해요, 다시 시도해 주세요.';
+            add('bot',rep);hist.push({role:'assistant',content:rep.replace(/\{\{(APPLY|CALL)\}\}/g,'')});
+          });
+        }
+        var reader=r.body.getReader(),dec=new TextDecoder();
+        function ensureBubble(){if(!bubble){tp.remove();bubble=document.createElement('div');bubble.className='cw-b bot';msgs.appendChild(bubble);}return bubble;}
+        function handleLine(ln){
+          if(ln.indexOf('data:')!==0)return;
+          var p=ln.slice(5).trim();if(!p)return;
+          try{
+            var ev=JSON.parse(p);
+            if(ev.d){raw+=ev.d;ensureBubble().textContent=cleanStream(raw);msgs.scrollTop=msgs.scrollHeight;}
+            if(ev.done&&typeof ev.reply==='string'){doneRep=ev.reply;}
+          }catch(e){}
+        }
+        function pump(){
+          return reader.read().then(function(res){
+            if(res.done){
+              lineBuf+=dec.decode();if(lineBuf)handleLine(lineBuf);
+              var finalRep=doneRep||raw.trim()||'죄송해요, 다시 시도해 주세요.';
+              renderBot(ensureBubble(),finalRep);
+              hist.push({role:'assistant',content:finalRep.replace(/\{\{(APPLY|CALL)\}\}/g,'')});
+              return;
+            }
+            lineBuf+=dec.decode(res.value,{stream:true});
+            var lines=lineBuf.split(/\r?\n/);lineBuf=lines.pop()||'';
+            for(var i=0;i<lines.length;i++){handleLine(lines[i]);}
+            return pump();
+          });
+        }
+        return pump();
+      })
+      .catch(function(){
+        if(bubble&&raw.trim()){
+          var partial=raw.trim();renderBot(bubble,partial);
+          hist.push({role:'assistant',content:partial.replace(/\{\{(APPLY|CALL)\}\}/g,'')});
+        }else{
+          tp.remove();add('bot','연결이 원활하지 않아요. 042-672-0901로 전화 주세요. {{CALL}}');
+        }
+      })
       .finally(function(){busy=false;send.disabled=false;});
   }
   function route(q){if(!q)return;if(flow){handleFlow(q);}else{ask(q);}}

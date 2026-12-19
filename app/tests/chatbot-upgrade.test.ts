@@ -1,0 +1,208 @@
+import { describe, expect, test } from "bun:test";
+import fs from "node:fs";
+import path from "node:path";
+import {
+  buildChatSystemBlocks,
+  CHAT_MODELS,
+  formatPromoMetaKnowledge,
+  maskSensitiveForChat,
+  parseAnthropicSseLine,
+  sanitizePagePath,
+  selectChatModelRoute,
+  STATIC_KNOWLEDGE_PROMPT,
+  stripChatMarkdown,
+  SYSTEM_PROMPT,
+} from "../src/lib/chatbot.server";
+
+const SITE_DIR = path.resolve(import.meta.dir, "..", "src", "site");
+const WIDGET_PAGES = ["home.html", "center.html", "coupang.html", "about.html"] as const;
+
+describe("코아 AI 챗봇 옵션 2 — 2단 모델 라우팅 · 캐싱 · PII 보호 · SSE 검증", () => {
+  test("1. selectChatModelRoute — 일반 질문은 fast, 복합·다회차·장문 질문은 smart로 라우팅한다", () => {
+    const simple = selectChatModelRoute({
+      userMsg: "준비 서류가 뭐예요?",
+      historyLen: 1,
+      topic: "지원 절차",
+      pagePath: "/docs",
+    });
+    expect(simple.tier).toBe("fast");
+    expect(simple.models).toEqual([CHAT_MODELS.fast, CHAT_MODELS.fallback]);
+
+    const accident = selectChatModelRoute({
+      userMsg: "배달 중 사고 났어요",
+      historyLen: 1,
+      topic: "사고·보험",
+      pagePath: "/center",
+    });
+    expect(accident.tier).toBe("smart");
+    expect(accident.models).toEqual([CHAT_MODELS.smart, CHAT_MODELS.fast, CHAT_MODELS.fallback]);
+
+    const store = selectChatModelRoute({
+      userMsg: "식당 배달대행 입점 문의요",
+      historyLen: 1,
+      topic: "가맹·입점",
+      pagePath: "/store",
+    });
+    expect(store.tier).toBe("smart");
+
+    const keyword = selectChatModelRoute({
+      userMsg: "고고로랑 내연 비교해 주세요",
+      historyLen: 1,
+      topic: "렌트·리스",
+      pagePath: "/rent",
+    });
+    expect(keyword.tier).toBe("smart");
+
+    const baemin = selectChatModelRoute({
+      userMsg: "배민플러스도 운영하나요?",
+      historyLen: 1,
+      topic: "기타",
+      pagePath: "/",
+    });
+    expect(baemin.tier).toBe("smart");
+
+    const multiTurn = selectChatModelRoute({
+      userMsg: "정산일은요?",
+      historyLen: 6,
+      topic: "수익·미션",
+      pagePath: "/coupang-plus",
+    });
+    expect(multiTurn.tier).toBe("smart");
+
+    const longMsg = selectChatModelRoute({
+      userMsg: "가".repeat(60),
+      historyLen: 1,
+      topic: "기타",
+      pagePath: "/",
+    });
+    expect(longMsg.tier).toBe("smart");
+  });
+
+  test("2. maskSensitiveForChat — 민감 개인정보는 가리고 공개 번호·날짜·금액은 보존한다", () => {
+    const input = [
+      "주민 900101-1234567 / 9001011234567",
+      "폰 010-1234-5678 / 집 042-123-4567",
+      "계좌 110-123-456789 / 무하이픈 110123456789",
+      "메일 rider@example.com",
+      "공개 042-672-0901 / 0426720901 / 042-672-0777 / 581-86-02836 / 1588-0075",
+      "날짜 2026-12-19 금액 11,500원",
+    ].join(" | ");
+    const masked = maskSensitiveForChat(input);
+
+    expect(masked).not.toContain("900101-1234567");
+    expect(masked).not.toContain("9001011234567");
+    expect(masked).not.toContain("010-1234-5678");
+    expect(masked).not.toContain("042-123-4567");
+    expect(masked).not.toContain("110-123-456789");
+    expect(masked).not.toContain("110123456789");
+    expect(masked).not.toContain("rider@example.com");
+
+    expect(masked).toContain("******-*******");
+    expect(masked).toContain("0**-****-****");
+    expect(masked).toContain("***-***-******");
+    expect(masked).toContain("***********");
+    expect(masked).toContain("***@***.***");
+
+    expect(masked).toContain("042-672-0901");
+    expect(masked).toContain("0426720901");
+    expect(masked).toContain("042-672-0777");
+    expect(masked).toContain("581-86-02836");
+    expect(masked).toContain("1588-0075");
+    expect(masked).toContain("2026-12-19");
+    expect(masked).toContain("11,500원");
+  });
+
+  test("3. buildChatSystemBlocks — Prompt Caching·지식 현행화·promo-meta·페이지 컨텍스트를 반영한다", () => {
+    const nowMs = Date.parse("2026-12-19T12:00:00+09:00");
+    const blocks = buildChatSystemBlocks({
+      missionKnowledge: "주간 최대 28만 2천원",
+      promoMeta: {
+        label: "2026년 12월 3주차",
+        period: "2026.12.16 ~ 2026.12.22",
+        end: "2026-12-22T23:59:59+09:00",
+        updated: "2026.12.16",
+      },
+      pagePath: "/center",
+      nowMs,
+    });
+
+    expect(blocks.length).toBe(2);
+    expect(blocks[0]!.cache_control).toEqual({ type: "ephemeral" });
+    expect(blocks[0]!.text).toBe(STATIC_KNOWLEDGE_PROMPT);
+    expect(blocks[0]!.text).toContain("배민플러스 운영 중");
+    expect(blocks[0]!.text).not.toContain("배민플러스 협력사(준비중)");
+    expect(blocks[0]!.text).toContain("쿠팡이츠플러스 공식 협력사 (주력 모집)");
+    expect(blocks[0]!.text).toContain("진바이크(대전 동구 홍도로 68, 용전동 80-19)");
+    expect(blocks[0]!.text).toContain("코아바이크(대전 동구 백룡로22번길 3, 자양동)");
+    expect(blocks[0]!.text).toContain("10:00~18:00");
+    expect(SYSTEM_PROMPT).toContain("{{MISSIONS}}");
+
+    expect(blocks[1]!.cache_control).toBeUndefined();
+    expect(blocks[1]!.text).toContain("2026-12-19");
+    expect(blocks[1]!.text).toContain("2026년 12월 3주차");
+    expect(blocks[1]!.text).toContain("2026.12.16 ~ 2026.12.22");
+    expect(blocks[1]!.text).toContain("주간 최대 28만 2천원");
+    expect(blocks[1]!.text).toContain("/center");
+
+    const expiredText = formatPromoMetaKnowledge(
+      {
+        label: "2026년 12월 1주차",
+        period: "2026.12.02 ~ 2026.12.08",
+        end: "2026-12-08T23:59:59+09:00",
+      },
+      nowMs,
+    );
+    expect(expiredText).toContain("기간이 지났음");
+    expect(expiredText).toContain("{{CALL}}");
+
+    expect(formatPromoMetaKnowledge(null, nowMs)).toContain("042-672-0901");
+
+    for (const p of ["/rent", "/center", "/store", "/docs", "/coupang-plus", "/about", "/"]) {
+      const b = buildChatSystemBlocks({
+        missionKnowledge: "테스트",
+        promoMeta: null,
+        pagePath: p,
+        nowMs,
+      });
+      expect(b[1]!.text).toContain(`현재 방문 페이지: ${p}`);
+    }
+    expect(sanitizePagePath("/center/?tab=rent#top")).toBe("/center");
+    expect(sanitizePagePath("/unknown-path")).toBe("/");
+    expect(sanitizePagePath(null)).toBe("/");
+  });
+
+  test("4. parseAnthropicSseLine 및 stripChatMarkdown — SSE 청크를 파싱하고 토큰을 보존한다", () => {
+    expect(
+      parseAnthropicSseLine(
+        'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"안녕"}}',
+      ),
+    ).toEqual({ textDelta: "안녕" });
+    expect(parseAnthropicSseLine('data: {"type":"message_stop"}')).toEqual({ stop: true });
+    expect(parseAnthropicSseLine('data: {"type":"ping"}')).toBeNull();
+    expect(parseAnthropicSseLine("data: {broken json")).toBeNull();
+    expect(parseAnthropicSseLine("event: message_start")).toBeNull();
+    expect(parseAnthropicSseLine("data: [DONE]")).toBeNull();
+
+    const cleaned = stripChatMarkdown(
+      "## 제목\n**굵은 안내**\n- 항목 하나\n1. 항목 둘\n```js\nconst x = 1;\n```\n{{APPLY}} {{CALL}}",
+    );
+    expect(cleaned).not.toContain("##");
+    expect(cleaned).not.toContain("**");
+    expect(cleaned).not.toContain("```");
+    expect(cleaned).toContain("· 항목 하나");
+    expect(cleaned).toContain("· 항목 둘");
+    expect(cleaned).toContain("{{APPLY}}");
+    expect(cleaned).toContain("{{CALL}}");
+  });
+
+  test("5. 프론트엔드 4개 위젯 HTML이 SSE 스트리밍과 page 경로 전달을 모두 포함한다", () => {
+    for (const file of WIDGET_PAGES) {
+      const html = fs.readFileSync(path.join(SITE_DIR, file), "utf8");
+      expect(html).toContain("page:location.pathname");
+      expect(html).toContain("stream:canStream");
+      expect(html).toContain("text/event-stream");
+      expect(html).toContain("function cleanStream(");
+      expect(html).toContain("function renderBot(");
+    }
+  });
+});

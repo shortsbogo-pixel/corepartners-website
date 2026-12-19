@@ -1,14 +1,28 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { bindings } from "../../lib/bindings.server";
-import { CHAT_MODEL, MAX_TOKENS, SYSTEM_PROMPT } from "../../lib/chatbot.server";
+import {
+  buildChatSystemBlocks,
+  type ChatSystemBlock,
+  maskSensitiveForChat,
+  MAX_TOKENS,
+  parseAnthropicSseLine,
+  sanitizePagePath,
+  selectChatModelRoute,
+  stripChatMarkdown,
+} from "../../lib/chatbot.server";
 import { missionKnowledgeKo } from "../../lib/mission-config";
 import { loadMissionConfig } from "../../lib/mission-config.server";
+import type { PromoMeta } from "../../lib/promo-meta";
 
 type Msg = { role: "user" | "assistant"; content: string };
 
 const WINDOW_MS = 10 * 60 * 1000;
 const WINDOW_MAX = 20;
 const DAILY_MAX = 300; // daily usage cap (user turns) — cost guard
+const HANDSHAKE_TIMEOUT_MS = 12_000;
+const STREAM_TIMEOUT_MS = 25_000;
+const FALLBACK_ERROR_REPLY =
+  "지금 상담봇 연결이 원활하지 않아요. 042-672-0901로 전화 주시면 바로 도와드립니다. {{CALL}}";
 
 async function rateLimited(ip: string): Promise<boolean> {
   try {
@@ -55,55 +69,32 @@ async function dailyCapped(): Promise<boolean> {
   }
 }
 
-// privacy: mask phone-like and RRN-like digit runs before persisting
-// 회사 공개 번호(대표문의·센터)는 개인정보가 아니므로 마스킹에서 제외한다.
-const PUBLIC_TELS = ["042-672-0901", "042-672-0777"];
-function mask(s: string): string {
-  const keep: string[] = [];
-  let t = s;
-  // 1) 공개 번호를 자리표시자로 빼둔다 (하이픈 없는 표기까지 함께 처리)
-  for (const tel of PUBLIC_TELS) {
-    const bare = tel.replace(/-/g, "");
-    for (const form of [tel, bare]) {
-      let i = t.indexOf(form);
-      while (i !== -1) {
-        const token = "\u0000T" + keep.length + "\u0000";
-        keep.push(tel);
-        t = t.slice(0, i) + token + t.slice(i + form.length);
-        i = t.indexOf(form);
-      }
-    }
+async function loadPromoMeta(): Promise<Partial<PromoMeta> | null> {
+  const storage = bindings().STORAGE;
+  if (!storage) return null;
+  try {
+    const obj = await storage.get("promo-meta");
+    if (!obj) return null;
+    const parsed = JSON.parse(await obj.text()) as unknown;
+    return parsed && typeof parsed === "object" ? (parsed as Partial<PromoMeta>) : null;
+  } catch {
+    return null;
   }
-  // 2) 나머지 개인 연락처·주민번호를 마스킹
-  t = t
-    .replace(/\d{6}[-\s]?\d{7}/g, "******-*******")
-    .replace(/0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}/g, "0**-****-****")
-    .replace(/\d{9,11}/g, "***********");
-  // 3) 공개 번호를 원래대로 되돌린다
-  return t.replace(/\u0000T(\d+)\u0000/g, (_m, i) => keep[Number(i)] ?? "");
-}
-
-// widget renders plain text — strip any markdown the model emits
-function plain(s: string): string {
-  return s
-    .replace(/```[\s\S]*?```/g, "")
-    .replace(/^\s{0,3}#{1,6}\s*/gm, "")
-    .replace(/\*\*([^*]+)\*\*/g, "$1")
-    .replace(/__([^_]+)__/g, "$1")
-    .replace(/(^|\n)\s*[-*•]\s+/g, "$1· ")
-    .replace(/(^|\n)\s*\d+\.\s+/g, "$1· ")
-    .replace(/\*/g, "")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
 }
 
 function topicOf(s: string): string {
   if (/(사고|보험|산재|파손|다쳤)/.test(s)) return "사고·보험";
-  if (/(렌트|리스|바이크|기종|오토바이|전기|EV|내연)/i.test(s)) return "렌트·리스";
+  if (/(렌트|리스|바이크|기종|오토바이|전기|EV|내연|고고로|gogoro)/i.test(s)) return "렌트·리스";
   if (/(수익|미션|정산|콜비|얼마|150만|보상)/.test(s)) return "수익·미션";
   if (/(지원|등록|신청|시작|서류|면허)/.test(s)) return "지원 절차";
-  if (/(가맹|입점|가게|사장|배달대행)/.test(s)) return "가맹·입점";
+  if (/(가맹|입점|가게|사장|배달대행|바로고|꼬르륵)/.test(s)) return "가맹·입점";
   return "기타";
+}
+
+function isFlaggedReply(rawReply: string): number {
+  return /042-672-0901/.test(rawReply) && /(문의해 주세요|전화 주세요|전화로 확인)/.test(rawReply)
+    ? 1
+    : 0;
 }
 
 // 개인정보 처리방침상 챗봇 대화 기록 보유기간은 90일.
@@ -137,13 +128,61 @@ async function log(session: string, role: string, topic: string, flagged: number
         role,
         topic,
         flagged,
-        mask(content).slice(0, 800),
+        maskSensitiveForChat(content).slice(0, 800),
         new Date(Date.now() + 9 * 3600 * 1000).toISOString().replace("Z", "+09:00"),
       )
       .run();
   } catch {
     // logging is best-effort
   }
+}
+
+type UpstreamResult = {
+  res: Response;
+  model: string;
+  controller: AbortController;
+  handshakeTimer: ReturnType<typeof setTimeout>;
+};
+
+async function callAnthropicWithFallback(opts: {
+  apiKey: string;
+  models: string[];
+  system: ChatSystemBlock[];
+  messages: Msg[];
+  stream: boolean;
+}): Promise<UpstreamResult | null> {
+  for (const model of opts.models) {
+    const controller = new AbortController();
+    const handshakeTimer = setTimeout(() => controller.abort(), HANDSHAKE_TIMEOUT_MS);
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-api-key": opts.apiKey,
+          "anthropic-version": "2023-06-01",
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: MAX_TOKENS,
+          system: opts.system,
+          messages: opts.messages,
+          stream: opts.stream,
+        }),
+        signal: controller.signal,
+      });
+      if (res.ok && (!opts.stream || res.body)) {
+        return { res, model, controller, handshakeTimer };
+      }
+      clearTimeout(handshakeTimer);
+      console.warn("chat upstream fallback", model, res.status);
+    } catch (err) {
+      clearTimeout(handshakeTimer);
+      const name = err instanceof Error ? err.name : "error";
+      console.warn("chat upstream fallback", model, name);
+    }
+  }
+  return null;
 }
 
 export const Route = createFileRoute("/api/chat")({
@@ -173,7 +212,7 @@ export const Route = createFileRoute("/api/chat")({
               "오늘 AI 상담이 몰려 잠시 쉬어갑니다. 042-672-0901(평일 10:30~18:00)로 전화 주시면 바로 도와드립니다. {{CALL}}",
           });
         }
-        let body: { messages?: Msg[]; session?: string };
+        let body: { messages?: Msg[]; session?: string; page?: string; stream?: boolean };
         try {
           body = await request.json();
         } catch {
@@ -183,6 +222,8 @@ export const Route = createFileRoute("/api/chat")({
           String(body.session ?? "")
             .replace(/[^a-z0-9]/gi, "")
             .slice(0, 24) || "anon";
+        const pagePath = sanitizePagePath(body.page);
+        const wantStream = body.stream === true;
         const raw = Array.isArray(body.messages) ? body.messages : [];
         const messages: Msg[] = raw
           .filter(
@@ -200,56 +241,176 @@ export const Route = createFileRoute("/api/chat")({
         const topic = topicOf(userMsg);
         await log(session, "user", topic, 0, userMsg);
         await purgeOldLogs();
-        // 미션 조건은 관리자 저장값(없으면 기본값)으로 매 요청 채운다 — 페이지와 챗봇이 같은 조건을 말하도록
-        const { config: missionConfig } = await loadMissionConfig();
-        const system = SYSTEM_PROMPT.replace("{{MISSIONS}}", missionKnowledgeKo(missionConfig));
-        try {
-          const res = await fetch("https://api.anthropic.com/v1/messages", {
-            method: "POST",
-            headers: {
-              "content-type": "application/json",
-              "x-api-key": env.ANTHROPIC_API_KEY,
-              "anthropic-version": "2023-06-01",
-            },
-            body: JSON.stringify({
-              model: CHAT_MODEL,
-              max_tokens: MAX_TOKENS,
-              system,
-              messages,
-            }),
-          });
-          if (!res.ok) {
-            return Response.json({
-              reply:
-                "지금 상담봇 연결이 원활하지 않아요. 042-672-0901로 전화 주시면 바로 도와드립니다.",
-            });
-          }
-          const data = (await res.json()) as { content?: Array<{ type: string; text?: string }> };
-          const reply =
-            (data.content ?? [])
-              .filter((c) => c.type === "text" && c.text)
-              .map((c) => c.text)
-              .join("\n")
-              .trim() || "죄송해요, 다시 한 번 여쭤봐 주시겠어요?";
-          const clean = plain(reply);
-          const flagged =
-            /042-672-0901/.test(reply) && /(문의해 주세요|전화 주세요|전화로 확인)/.test(reply)
-              ? 1
-              : 0;
-          await log(
-            session,
-            "assistant",
-            topic,
-            flagged,
-            clean.replace(/\{\{(APPLY|CALL)\}\}/g, ""),
-          );
-          return Response.json({ reply: clean });
-        } catch {
-          return Response.json({
-            reply:
-              "지금 상담봇 연결이 원활하지 않아요. 042-672-0901로 전화 주시면 바로 도와드립니다.",
-          });
+
+        // 외부 AI 전송 직전에도 전체 대화의 개인정보(주민번호·전화번호·계좌번호·이메일)를 마스킹한다.
+        const safeMessages: Msg[] = messages.map((m) => ({
+          role: m.role,
+          content: maskSensitiveForChat(m.content),
+        }));
+
+        // 미션 조건과 주간 배너 적용 기간(promo-meta)을 병렬 조회해 페이지·챗봇 정보를 일치시킨다.
+        const [{ config: missionConfig }, promoMeta] = await Promise.all([
+          loadMissionConfig(),
+          loadPromoMeta(),
+        ]);
+        const systemBlocks = buildChatSystemBlocks({
+          missionKnowledge: missionKnowledgeKo(missionConfig),
+          promoMeta,
+          pagePath,
+        });
+        const route = selectChatModelRoute({
+          userMsg,
+          historyLen: safeMessages.length,
+          topic,
+          pagePath,
+        });
+
+        const upstream = await callAnthropicWithFallback({
+          apiKey: env.ANTHROPIC_API_KEY,
+          models: route.models,
+          system: systemBlocks,
+          messages: safeMessages,
+          stream: wantStream,
+        });
+
+        if (!upstream) {
+          return Response.json({ reply: FALLBACK_ERROR_REPLY });
         }
+
+        if (!wantStream) {
+          try {
+            const data = (await upstream.res.json()) as {
+              content?: Array<{ type: string; text?: string }>;
+            };
+            const reply =
+              (data.content ?? [])
+                .filter((c) => c.type === "text" && c.text)
+                .map((c) => c.text)
+                .join("\n")
+                .trim() || "죄송해요, 다시 한 번 여쭤봐 주시겠어요?";
+            const clean = stripChatMarkdown(reply);
+            await log(
+              session,
+              "assistant",
+              topic,
+              isFlaggedReply(reply),
+              clean.replace(/\{\{(APPLY|CALL)\}\}/g, ""),
+            );
+            return Response.json(
+              { reply: clean },
+              {
+                headers: {
+                  "X-Chat-Model": upstream.model,
+                  "X-Chat-Tier": route.tier,
+                },
+              },
+            );
+          } catch {
+            return Response.json({ reply: FALLBACK_ERROR_REPLY });
+          } finally {
+            clearTimeout(upstream.handshakeTimer);
+          }
+        }
+
+        // SSE 실시간 스트리밍 응답: 헤더 수신 완료 후 전체 스트림 상한 타이머로 교체한다.
+        clearTimeout(upstream.handshakeTimer);
+        const upstreamBody = upstream.res.body;
+        if (!upstreamBody) {
+          return Response.json({ reply: FALLBACK_ERROR_REPLY });
+        }
+
+        const encoder = new TextEncoder();
+        const decoder = new TextDecoder();
+        let streamTimer: ReturnType<typeof setTimeout> | null = null;
+        let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+
+        const stream = new ReadableStream<Uint8Array>({
+          async start(controller) {
+            streamTimer = setTimeout(() => upstream.controller.abort(), STREAM_TIMEOUT_MS);
+            let fullRaw = "";
+            let lineBuf = "";
+            try {
+              reader = upstreamBody.getReader();
+              let sawStop = false;
+              while (!sawStop) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                lineBuf += decoder.decode(value, { stream: true });
+                const lines = lineBuf.split(/\r?\n/);
+                lineBuf = lines.pop() ?? "";
+                for (const line of lines) {
+                  const ev = parseAnthropicSseLine(line);
+                  if (!ev) continue;
+                  if (ev.textDelta) {
+                    fullRaw += ev.textDelta;
+                    controller.enqueue(
+                      encoder.encode(`data: ${JSON.stringify({ d: ev.textDelta })}\n\n`),
+                    );
+                  }
+                  if (ev.stop) {
+                    sawStop = true;
+                    break;
+                  }
+                }
+              }
+              lineBuf += decoder.decode();
+              if (lineBuf.trim()) {
+                const tail = parseAnthropicSseLine(lineBuf);
+                if (tail?.textDelta) {
+                  fullRaw += tail.textDelta;
+                  controller.enqueue(
+                    encoder.encode(`data: ${JSON.stringify({ d: tail.textDelta })}\n\n`),
+                  );
+                }
+              }
+            } catch {
+              // 스트림 도중 끊김·타임아웃: 이미 받은 텍스트가 있으면 살려서 마무리한다.
+            } finally {
+              if (streamTimer) {
+                clearTimeout(streamTimer);
+                streamTimer = null;
+              }
+            }
+
+            const rawFinal = fullRaw.trim() || FALLBACK_ERROR_REPLY;
+            const clean = stripChatMarkdown(rawFinal);
+            await log(
+              session,
+              "assistant",
+              topic,
+              isFlaggedReply(rawFinal),
+              clean.replace(/\{\{(APPLY|CALL)\}\}/g, ""),
+            );
+            try {
+              controller.enqueue(
+                encoder.encode(`data: ${JSON.stringify({ done: true, reply: clean })}\n\n`),
+              );
+              controller.close();
+            } catch {
+              // 클라이언트가 이미 연결을 닫은 경우 무시
+            }
+          },
+          cancel() {
+            if (streamTimer) {
+              clearTimeout(streamTimer);
+              streamTimer = null;
+            }
+            upstream.controller.abort();
+            if (reader) {
+              reader.cancel().catch(() => {});
+            }
+          },
+        });
+
+        return new Response(stream, {
+          headers: {
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform",
+            "X-Accel-Buffering": "no",
+            "X-Chat-Model": upstream.model,
+            "X-Chat-Tier": route.tier,
+          },
+        });
       },
     },
   },
