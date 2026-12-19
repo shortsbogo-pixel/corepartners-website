@@ -5,9 +5,11 @@ import {
   buildAnthropicModelParams,
   buildChatSystemBlocks,
   CHAT_MODELS,
+  dispatchAnthropicChatWithFallback,
   formatPromoMetaKnowledge,
   maskSensitiveForChat,
   parseAnthropicSseLine,
+  prepareSafeChatMessages,
   sanitizePagePath,
   selectChatModelRoute,
   STATIC_KNOWLEDGE_PROMPT,
@@ -247,5 +249,68 @@ describe("코아 AI 챗봇 옵션 2 — 2단 모델 라우팅 · 캐싱 · PII �
       output_config: { effort: "low" },
     });
     expect(buildAnthropicModelParams(CHAT_MODELS.fallback)).toEqual({});
+  });
+
+  test("7. R3-08 경계조건 및 외부 전송 객체 검증 — 복성·조사 결합 성명·동/호수 주소를 다회차 전송 페이로드에서 완전히 제거한다", async () => {
+    expect(maskSensitiveForChat("대전 동구 가상길 123 101동 1504호")).toBe("[주소]");
+    expect(maskSensitiveForChat("대전 서구 가상로 22번길 15 B동 지하1층 203호")).toBe("[주소]");
+    expect(maskSensitiveForChat("저는 남궁민수입니다")).toBe("저는 [성명]입니다");
+    expect(maskSensitiveForChat("저는 황보현입니다")).toBe("저는 [성명]입니다");
+    expect(maskSensitiveForChat("제갈민준님 문의드립니다")).toBe("[성명]님 문의드립니다");
+    expect(maskSensitiveForChat("김철수로 예약했어요")).toBe("[성명]로 예약했어요");
+    expect(maskSensitiveForChat("남궁민수로 접수했습니다")).toBe("[성명]로 접수했습니다");
+    expect(maskSensitiveForChat("박지훈으로 신청했어요")).toBe("[성명]으로 신청했어요");
+    expect(maskSensitiveForChat("이준으로 예약했어요")).toBe("[성명]으로 예약했어요");
+
+    // 일반 상담 표현 오탐 방지 확인
+    expect(maskSensitiveForChat("전화로 문의했어요")).toBe("전화로 문의했어요");
+    expect(maskSensitiveForChat("현금으로 결제했어요")).toBe("현금으로 결제했어요");
+    expect(maskSensitiveForChat("고고로로 예약했어요")).toBe("고고로로 예약했어요");
+
+    let capturedPayload: {
+      model: string;
+      messages: Array<{ role: string; content: string }>;
+    } | null = null;
+
+    const rawTurns = [
+      { role: "user", content: "안녕하세요 저는 남궁민수입니다. 대전 동구 가상길 123 101동 1504호 거주 중이에요." },
+      { role: "assistant", content: "네, 어떤 상담 도와드릴까요?" },
+      { role: "user", content: "김철수로 예약했어요. 황보지훈님과 010-2222-3333으로 연락 부탁드립니다." },
+    ];
+
+    const safeTurns = prepareSafeChatMessages(rawTurns);
+    const upstream = await dispatchAnthropicChatWithFallback({
+      apiKey: "sk-ant-synthetic-test-only",
+      models: [CHAT_MODELS.fast],
+      system: buildChatSystemBlocks({
+        missionKnowledge: "테스트 미션",
+        promoMeta: null,
+        pagePath: "/rent",
+      }),
+      messages: safeTurns,
+      stream: false,
+      fetchImpl: (async (_url: RequestInfo | URL, init?: RequestInit) => {
+        capturedPayload = JSON.parse(String(init?.body ?? "{}")) as {
+          model: string;
+          messages: Array<{ role: string; content: string }>;
+        };
+        return new Response(
+          JSON.stringify({ content: [{ type: "text", text: "예약 확인 도와드릴게요." }] }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }) as typeof fetch,
+    });
+
+    expect(upstream).not.toBeNull();
+    if (upstream) clearTimeout(upstream.handshakeTimer);
+    expect(capturedPayload).not.toBeNull();
+    const serialized = JSON.stringify(capturedPayload!.messages);
+    expect(serialized).not.toContain("남궁민수");
+    expect(serialized).not.toContain("가상길 123");
+    expect(serialized).not.toContain("101동");
+    expect(serialized).not.toContain("1504호");
+    expect(serialized).not.toContain("김철수");
+    expect(serialized).not.toContain("황보지훈");
+    expect(serialized).not.toContain("010-2222-3333");
   });
 });

@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { bindings } from "../../lib/bindings.server";
 import {
-  buildAnthropicModelParams,
   buildChatSystemBlocks,
-  type ChatSystemBlock,
+  type ChatTurnMessage,
+  dispatchAnthropicChatWithFallback,
   maskSensitiveForChat,
-  MAX_TOKENS,
   parseAnthropicSseLine,
+  prepareSafeChatMessages,
   sanitizePagePath,
   selectChatModelRoute,
   stripChatMarkdown,
@@ -15,7 +15,7 @@ import { missionKnowledgeKo } from "../../lib/mission-config";
 import { loadMissionConfig } from "../../lib/mission-config.server";
 import type { PromoMeta } from "../../lib/promo-meta";
 
-type Msg = { role: "user" | "assistant"; content: string };
+type Msg = ChatTurnMessage;
 
 const WINDOW_MS = 10 * 60 * 1000;
 const WINDOW_MAX = 20;
@@ -138,55 +138,6 @@ async function log(session: string, role: string, topic: string, flagged: number
   }
 }
 
-type UpstreamResult = {
-  res: Response;
-  model: string;
-  controller: AbortController;
-  handshakeTimer: ReturnType<typeof setTimeout>;
-};
-
-async function callAnthropicWithFallback(opts: {
-  apiKey: string;
-  models: string[];
-  system: ChatSystemBlock[];
-  messages: Msg[];
-  stream: boolean;
-}): Promise<UpstreamResult | null> {
-  for (const model of opts.models) {
-    const controller = new AbortController();
-    const handshakeTimer = setTimeout(() => controller.abort(), HANDSHAKE_TIMEOUT_MS);
-    try {
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-api-key": opts.apiKey,
-          "anthropic-version": "2023-06-01",
-        },
-        body: JSON.stringify({
-          model,
-          max_tokens: MAX_TOKENS,
-          ...buildAnthropicModelParams(model),
-          system: opts.system,
-          messages: opts.messages,
-          stream: opts.stream,
-        }),
-        signal: controller.signal,
-      });
-      if (res.ok && (!opts.stream || res.body)) {
-        return { res, model, controller, handshakeTimer };
-      }
-      clearTimeout(handshakeTimer);
-      console.warn("chat upstream fallback", model, res.status);
-    } catch (err) {
-      clearTimeout(handshakeTimer);
-      const name = err instanceof Error ? err.name : "error";
-      console.warn("chat upstream fallback", model, name);
-    }
-  }
-  return null;
-}
-
 export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
@@ -226,29 +177,22 @@ export const Route = createFileRoute("/api/chat")({
             .slice(0, 24) || "anon";
         const pagePath = sanitizePagePath(body.page);
         const wantStream = body.stream === true;
-        const raw = Array.isArray(body.messages) ? body.messages : [];
-        const messages: Msg[] = raw
-          .filter(
-            (m) =>
-              m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string",
-          )
-          .slice(-12)
-          .map((m) => ({ role: m.role, content: m.content.slice(0, 1200) }));
-        if (messages.length === 0 || messages[messages.length - 1].role !== "user") {
+        const safeMessages: Msg[] = prepareSafeChatMessages(body.messages);
+        if (safeMessages.length === 0 || safeMessages[safeMessages.length - 1].role !== "user") {
           return Response.json({
             reply: "무엇이 궁금하신가요? 미션, 수익, 렌트, 지원 절차 모두 물어보세요.",
           });
         }
-        const userMsg = messages[messages.length - 1].content;
-        const topic = topicOf(userMsg);
+        const rawArr = Array.isArray(body.messages) ? body.messages : [];
+        const rawLast = rawArr[rawArr.length - 1];
+        const rawUserMsg =
+          rawLast && typeof rawLast.content === "string"
+            ? rawLast.content.slice(0, 1200)
+            : safeMessages[safeMessages.length - 1].content;
+        const userMsg = safeMessages[safeMessages.length - 1].content;
+        const topic = topicOf(rawUserMsg);
         await log(session, "user", topic, 0, userMsg);
         await purgeOldLogs();
-
-        // 외부 AI 전송 직전에도 전체 대화의 개인정보(주민번호·전화번호·계좌번호·이메일)를 마스킹한다.
-        const safeMessages: Msg[] = messages.map((m) => ({
-          role: m.role,
-          content: maskSensitiveForChat(m.content),
-        }));
 
         // 미션 조건과 주간 배너 적용 기간(promo-meta)을 병렬 조회해 페이지·챗봇 정보를 일치시킨다.
         const [{ config: missionConfig }, promoMeta] = await Promise.all([
@@ -267,12 +211,13 @@ export const Route = createFileRoute("/api/chat")({
           pagePath,
         });
 
-        const upstream = await callAnthropicWithFallback({
+        const upstream = await dispatchAnthropicChatWithFallback({
           apiKey: env.ANTHROPIC_API_KEY,
           models: route.models,
           system: systemBlocks,
           messages: safeMessages,
           stream: wantStream,
+          handshakeTimeoutMs: HANDSHAKE_TIMEOUT_MS,
         });
 
         if (!upstream) {
