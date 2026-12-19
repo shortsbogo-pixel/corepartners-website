@@ -79,17 +79,23 @@ describe("코아 AI 챗봇 옵션 2 — 2단 모델 라우팅 · 캐싱 · PII �
     expect(longMsg.tier).toBe("smart");
   });
 
-  test("2. maskSensitiveForChat — 민감 개인정보는 가리고 공개 번호·날짜·금액은 보존한다", () => {
+  test("2. maskSensitiveForChat (H-10 강화) — 8대 민감 개인정보(성명·상세주소·이륜차번호판·VIN·전화·주민번호·이메일·계좌)는 모두 가리고 공개 주소·번호·일반 문장은 보존한다", () => {
     const input = [
       "주민 900101-1234567 / 9001011234567",
       "폰 010-1234-5678 / 집 042-123-4567",
       "계좌 110-123-456789 / 무하이픈 110123456789",
       "메일 rider@example.com",
+      "성명: 김민수 / 이름 박영희 / 저는 홍길동입니다 / 이서준, 010-9876-5432 / 최지훈님",
+      "도로명 대전광역시 서구 둔산로 123 102동 1504호 / 지번 대전 중구 은행동 45-12번지 301호",
+      "번호판 대전 동구 가 1234 / 대전동구자5678 / 서울 강남구 바 5678 / 123가 4567",
+      "VIN MLHJC8400N5012345 / 차대번호: KMHXX00XXXX000001",
       "공개 042-672-0901 / 0426720901 / 042-672-0777 / 581-86-02836 / 1588-0075",
-      "날짜 2026-12-19 금액 11,500원",
+      "공식주소 대전광역시 동구 동서대로 1623 (홍도동) 4층 401호 / 홍도로 68 / 용전동 80-19 / 백룡로22번길 3",
+      "일반문장 저는 초보입니다 / 고고로 렌트 문의 / 날짜 2026-12-19 금액 11,500원",
     ].join(" | ");
     const masked = maskSensitiveForChat(input);
 
+    // 기존 4종 마스킹 검증
     expect(masked).not.toContain("900101-1234567");
     expect(masked).not.toContain("9001011234567");
     expect(masked).not.toContain("010-1234-5678");
@@ -98,17 +104,41 @@ describe("코아 AI 챗봇 옵션 2 — 2단 모델 라우팅 · 캐싱 · PII �
     expect(masked).not.toContain("110123456789");
     expect(masked).not.toContain("rider@example.com");
 
-    expect(masked).toContain("******-*******");
-    expect(masked).toContain("0**-****-****");
-    expect(masked).toContain("***-***-******");
-    expect(masked).toContain("***********");
-    expect(masked).toContain("***@***.***");
+    // H-10 신규 4종(성명·상세주소·이륜차번호판·VIN) 마스킹 검증
+    expect(masked).not.toContain("김민수");
+    expect(masked).not.toContain("박영희");
+    expect(masked).not.toContain("홍길동");
+    expect(masked).not.toContain("이서준");
+    expect(masked).not.toContain("최지훈");
+    expect(masked).not.toContain("둔산로 123");
+    expect(masked).not.toContain("102동 1504호");
+    expect(masked).not.toContain("은행동 45-12");
+    expect(masked).not.toContain("대전 동구 가 1234");
+    expect(masked).not.toContain("대전동구자5678");
+    expect(masked).not.toContain("서울 강남구 바 5678");
+    expect(maskSensitiveForChat("김민수")).toBe("[성명]");
+    expect(maskSensitiveForChat("010-1234-5678 박지훈")).toBe("0**-****-**** [성명]");
+    expect(masked).not.toContain("123가 4567");
+    expect(masked).not.toContain("MLHJC8400N5012345");
+    expect(masked).not.toContain("KMHXX00XXXX000001");
 
+    expect(masked).toContain("[성명]");
+    expect(masked).toContain("[주소]");
+    expect(masked).toContain("[번호판]");
+    expect(masked).toContain("[차대번호]");
+
+    // 공식 공개 정보 및 일반 질문 오탐 방지 검증
     expect(masked).toContain("042-672-0901");
     expect(masked).toContain("0426720901");
     expect(masked).toContain("042-672-0777");
     expect(masked).toContain("581-86-02836");
     expect(masked).toContain("1588-0075");
+    expect(masked).toContain("대전광역시 동구 동서대로 1623 (홍도동) 4층 401호");
+    expect(masked).toContain("홍도로 68");
+    expect(masked).toContain("용전동 80-19");
+    expect(masked).toContain("백룡로22번길 3");
+    expect(masked).toContain("저는 초보입니다");
+    expect(masked).toContain("고고로 렌트 문의");
     expect(masked).toContain("2026-12-19");
     expect(masked).toContain("11,500원");
   });
