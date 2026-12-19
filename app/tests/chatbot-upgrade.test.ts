@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
 import {
+  buildAnthropicModelParams,
   buildChatSystemBlocks,
   CHAT_MODELS,
   formatPromoMetaKnowledge,
@@ -204,5 +205,17 @@ describe("코아 AI 챗봇 옵션 2 — 2단 모델 라우팅 · 캐싱 · PII �
       expect(html).toContain("function cleanStream(");
       expect(html).toContain("function renderBot(");
     }
+  });
+
+  test("6. buildAnthropicModelParams — Claude 5.5 추론 토큰 고갈을 막고 구형 폴백은 비운다", () => {
+    expect(buildAnthropicModelParams(CHAT_MODELS.fast)).toEqual({
+      thinking: { type: "disabled" },
+      output_config: { effort: "low" },
+    });
+    expect(buildAnthropicModelParams(CHAT_MODELS.smart)).toEqual({
+      thinking: { type: "between_tools" },
+      output_config: { effort: "low" },
+    });
+    expect(buildAnthropicModelParams(CHAT_MODELS.fallback)).toEqual({});
   });
 });

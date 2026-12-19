@@ -10,6 +10,20 @@ export const CHAT_MODELS = {
 export const CHAT_MODEL = CHAT_MODELS.fast;
 export const MAX_TOKENS = 520;
 
+/** Claude 5.5 모델의 기본 adaptive thinking이 max_tokens를 소모해 답변이 끊기는 현상을 방지한다. */
+export function buildAnthropicModelParams(model: string): {
+  thinking?: { type: "disabled" | "between_tools" };
+  output_config?: { effort: "low" };
+} {
+  if (model === CHAT_MODELS.smart) {
+    return { thinking: { type: "between_tools" }, output_config: { effort: "low" } };
+  }
+  if (model === CHAT_MODELS.fast) {
+    return { thinking: { type: "disabled" }, output_config: { effort: "low" } };
+  }
+  return {};
+}
+
 export type ChatModelRoute = {
   tier: "fast" | "smart";
   models: string[];

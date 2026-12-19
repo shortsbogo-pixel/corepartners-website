@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { bindings } from "../../lib/bindings.server";
 import {
+  buildAnthropicModelParams,
   buildChatSystemBlocks,
   type ChatSystemBlock,
   maskSensitiveForChat,
@@ -165,6 +166,7 @@ async function callAnthropicWithFallback(opts: {
         body: JSON.stringify({
           model,
           max_tokens: MAX_TOKENS,
+          ...buildAnthropicModelParams(model),
           system: opts.system,
           messages: opts.messages,
           stream: opts.stream,
