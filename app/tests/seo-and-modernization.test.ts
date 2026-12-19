@@ -122,6 +122,9 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
     expect(commonCss).toContain("--maxw:1200px");
     expect(commonCss).toContain("bento-grid");
     expect(commonCss).toContain("hero-rent-split");
+    expect(commonCss).toContain(".btn-kakao{");
+    expect(commonCss).toContain(".btn-outline-light{");
+    expect(commonCss).toContain(".hero.hero-home .hero-chip{");
     expect(commonCss).toContain("prefers-reduced-motion");
     expect(commonCss.toLowerCase()).not.toContain("#d1fe17");
     expect(coupangCss.toLowerCase()).not.toContain("#d1fe17");
@@ -159,7 +162,7 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
         expect(html).not.toContain(word);
       }
       if (page.file !== "privacy.html") {
-        expect(html).toContain("site-common.css?v=20261219m1");
+        expect(html).toContain("site-common.css?v=20261219m2");
         expect(html).toContain("정비·사고처리");
         expect(html).toContain("렌트·리스·매매");
         expect(html).toContain("배달대행 파트너십");
