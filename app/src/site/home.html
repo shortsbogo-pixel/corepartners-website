@@ -18,8 +18,8 @@
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.1/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
-<link rel="preload" as="image" href="/assets/hero-visual-bg.webp" fetchpriority="high">
-<link rel="stylesheet" href="/assets/site-common.css?v=20261219g2">
+<link rel="preload" as="image" href="/assets/hero-visual-bg.webp?v=20261219g3" fetchpriority="high">
+<link rel="stylesheet" href="/assets/site-common.css?v=20261219g3">
 <link rel="stylesheet" href="/assets/site-widget.css?v=b5074d1a">
 <script type="application/ld+json">
 {
@@ -210,43 +210,55 @@
   </div>
 </div>
 <header class="hero hero-home" id="heroHome">
-  <div class="hero-bg-layer" id="heroBgLayer" aria-hidden="true">
-    <img class="hero-bg-img" src="/assets/hero-visual-bg.webp" alt="" width="1600" height="900" fetchpriority="high">
-    <div class="hero-bg-mask"></div>
-  </div>
   <div class="hero-flare" id="heroFlare" aria-hidden="true"></div>
-  <svg class="hero-streaks" id="heroStreaks" viewBox="0 0 1440 640" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-    <path class="hk-guide" d="M -40 520 Q 360 390 740 430 T 1500 210" />
-    <path class="hk-guide" d="M -40 580 Q 420 460 860 390 T 1500 310" />
-    <path class="hk-guide" d="M -40 210 Q 380 280 780 180 T 1500 120" />
-    <path class="hk-cyan" d="M -40 520 Q 360 390 740 430 T 1500 210" />
-    <path class="hk-gold hk-d1" d="M -40 580 Q 420 460 860 390 T 1500 310" />
-    <path class="hk-cyan hk-d2" d="M -40 210 Q 380 280 780 180 T 1500 120" />
-    <path class="hk-gold hk-d3" d="M 1500 480 Q 1080 510 680 410 T -60 440" />
-    <path class="hk-cyan hk-d4" d="M 1500 150 Q 1120 260 720 290 T -60 370" />
-    <circle class="hk-node-c" cx="215" cy="445" r="3" />
-    <circle class="hk-node-g" cx="1220" cy="215" r="3" />
-    <circle class="hk-node-g" cx="1125" cy="365" r="3" />
-    <circle class="hk-node-c" cx="1295" cy="260" r="2.8" />
-  </svg>
-  <div class="wrap">
-  <span class="eyebrow"><span class="dot"></span>대전 배달 인프라 · 오토바이 센터</span>
-  <h1>대전 배달 인프라<br><span class="grad"><span class="grad-seg">쿠팡이츠플러스</span><span class="grad-sep"> · </span><span class="grad-seg">배달대행 · 오토바이센터</span></span></h1>
-  <p class="sub">쿠팡·배민·바로고 공식 협력사부터 오토바이 정비·렌트까지, 대전의 배달을 하나로 연결합니다.</p>
-  <div class="hero-cta">
-    <a class="btn btn-gold" href="tel:0426720901"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 3.5h3l1.5 4-2 1.5a12 12 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.5 5.7 2 2 0 0 1 6.5 3.5z"/></svg> 대표문의</a>
-    <a class="btn btn-outline-scroll" href="#services">사업 영역 보기 ↓</a>
+  <div class="hero-bokeh" aria-hidden="true">
+    <span class="bk bk-1"></span>
+    <span class="bk bk-2"></span>
+    <span class="bk bk-3"></span>
   </div>
-  <div class="hero-chips">
-    <span class="hero-chip"><i class="chip-dot gold" aria-hidden="true"></i>배달대행 (쿠팡·배민·바로고)</span>
-    <span class="hero-chip"><i class="chip-dot cyan" aria-hidden="true"></i>오토바이 센터 2개소</span>
+  <div class="wrap hero-top">
+    <span class="eyebrow"><span class="dot"></span>대전 배달 인프라 · 오토바이 센터</span>
+    <h1>대전 배달 인프라<br><span class="grad"><span class="grad-seg">쿠팡이츠플러스</span><span class="grad-sep"> · </span><span class="grad-seg">배달대행 · 오토바이센터</span></span></h1>
+    <p class="sub">쿠팡·배민·바로고 공식 협력사부터 오토바이 정비·렌트까지, 대전의 배달을 하나로 연결합니다.</p>
   </div>
-  <a class="mstrip" href="/coupang-plus#promo">
-    <span class="ms-tag">이번 주 미션</span>
-    <span class="ms-txt"><b id="msLabel">쿠팡플러스 이번 주 미션 확인</b><em id="msPeriod">주차별 목표·보상 조건을 확인하세요</em></span>
-    <span class="ms-go">확인 →</span>
-  </a>
-</div></header>
+  <div class="hero-stage" id="heroStage">
+    <div class="hero-bg-layer" id="heroBgLayer" aria-hidden="true">
+      <img class="hero-bg-img" src="/assets/hero-visual-bg.webp?v=20261219g3" alt="코아파트너스 오토바이 정비센터와 대전 도심 배달 라이더" width="1600" height="900" fetchpriority="high">
+    </div>
+    <div class="hero-stage-fade" aria-hidden="true"></div>
+    <div class="hero-horizon-flash" aria-hidden="true"></div>
+    <svg class="hero-streaks" id="heroStreaks" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+      <path class="hk-guide" d="M 780 515 Q 920 565 1130 665 T 1620 820" />
+      <path class="hk-guide" d="M 760 520 Q 860 615 980 730 T 1240 915" />
+      <path class="hk-guide" d="M 810 510 Q 1040 465 1310 380 T 1620 265" />
+      <path class="hk-cyan" d="M 765 518 Q 890 595 1045 705 T 1380 910" />
+      <path class="hk-gold hk-d1" d="M 785 512 Q 950 555 1185 625 T 1620 715" />
+      <path class="hk-cyan hk-d2" d="M 745 524 Q 775 645 875 760 T 1120 915" />
+      <path class="hk-gold hk-d3" d="M 820 508 Q 1055 462 1325 372 T 1620 250" />
+      <path class="hk-cyan hk-d4" d="M 800 502 Q 1020 390 1280 285 T 1615 160" />
+      <circle class="hk-node-c" cx="1235" cy="395" r="4" />
+      <circle class="hk-node-g" cx="1312" cy="342" r="4.5" />
+      <circle class="hk-node-c" cx="1418" cy="382" r="3.8" />
+      <circle class="hk-node-g" cx="1165" cy="438" r="3.4" />
+      <circle class="hk-node-c" cx="1352" cy="292" r="3.2" />
+    </svg>
+  </div>
+  <div class="wrap hero-dock">
+    <div class="hero-cta">
+      <a class="btn btn-gold" href="tel:0426720901"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 3.5h3l1.5 4-2 1.5a12 12 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.5 5.7 2 2 0 0 1 6.5 3.5z"/></svg> 대표문의</a>
+      <a class="btn btn-metallic" href="#services">사업 영역 보기 <span aria-hidden="true">↓</span></a>
+    </div>
+    <div class="hero-chips">
+      <span class="hero-chip"><svg class="i chip-ic gold" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="6.5" cy="17.5" r="3"/><circle cx="17.5" cy="17.5" r="3"/><path d="M9.5 17.5h5M13.5 17.5l-2-7H8M11.5 10.5H15l2.5 7"/><rect x="3.5" y="7" width="4.5" height="4" rx="1"/></svg>배달대행 (쿠팡·배민·바로고)</span>
+      <span class="hero-chip"><svg class="i chip-ic cyan" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5z"/></svg>오토바이 센터 2개소</span>
+    </div>
+    <a class="mstrip" href="/coupang-plus#promo">
+      <span class="ms-tag">이번 주 미션</span>
+      <span class="ms-txt"><b id="msLabel">쿠팡플러스 이번 주 미션 확인</b><em id="msPeriod">주차별 목표·보상 조건을 확인하세요</em></span>
+      <span class="ms-go">확인 →</span>
+    </a>
+  </div>
+</header>
 
 <!-- Wayfinding -->
 <section class="finder"><div class="wrap">
@@ -764,10 +776,10 @@ document.addEventListener('click',function(e){
   var px=0,py=0,sy=0,ticking=false;
   function paint(){
     ticking=false;
-    var scrollShift=Math.max(-36,Math.min(36,sy*0.12));
-    bg.style.transform='translate3d('+(px*-12).toFixed(1)+'px,'+(py*-8+scrollShift).toFixed(1)+'px,0)';
-    if(streaks)streaks.style.transform='translate3d('+(px*10).toFixed(1)+'px,'+(py*6+scrollShift*0.45).toFixed(1)+'px,0)';
-    if(flare)flare.style.marginTop=(scrollShift*0.6).toFixed(1)+'px';
+    var scrollShift=Math.max(-24,Math.min(24,sy*0.08));
+    bg.style.transform='scale(1.04) translate3d('+(px*-10).toFixed(1)+'px,'+(py*-6+scrollShift).toFixed(1)+'px,0)';
+    if(streaks)streaks.style.transform='translate3d('+(px*10).toFixed(1)+'px,'+(py*5+scrollShift*0.4).toFixed(1)+'px,0)';
+    if(flare)flare.style.marginTop=(scrollShift*0.55).toFixed(1)+'px';
   }
   function req(){if(!ticking){ticking=true;requestAnimationFrame(paint);}}
   hero.addEventListener('pointermove',function(e){

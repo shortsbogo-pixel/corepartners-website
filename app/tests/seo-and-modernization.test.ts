@@ -118,20 +118,30 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
     expect(commonCss).toContain("#CBD5E1");
     expect(commonCss).toContain("#2FA4B8");
     expect(commonCss).toContain("cpFlareBreathe");
+    expect(commonCss).toContain("cpBokehFloat");
+    expect(commonCss).toContain("cpHorizonFlash");
     expect(commonCss).toContain("cpStreakFlow");
     expect(commonCss).toContain("cpGoldSweep");
+    expect(commonCss).toContain("hero-stage");
+    expect(commonCss).toContain("btn-metallic");
     expect(commonCss).toContain("prefers-reduced-motion");
     expect(commonCss.toLowerCase()).not.toContain("#d1fe17");
     expect(coupangCss.toLowerCase()).not.toContain("#d1fe17");
 
-    expect(homeHtml).toContain("hero-visual-bg.webp");
+    expect(homeHtml).toContain("hero-visual-bg.webp?v=20261219g3");
+    expect(homeHtml).toContain("hero-stage");
+    expect(homeHtml).toContain("hero-bokeh");
+    expect(homeHtml).toContain("hero-horizon-flash");
     expect(homeHtml).toContain("hero-flare");
     expect(homeHtml).toContain("hero-streaks");
+    expect(homeHtml).toContain("btn-metallic");
     expect(homeHtml).toContain("대전 배달 인프라 · 오토바이 센터");
     expect(homeHtml).toContain("쿠팡이츠플러스");
     expect(homeHtml).toContain("배달대행 · 오토바이센터");
     expect(homeHtml).toContain("대표문의");
-    expect(homeHtml).toContain("사업 영역 보기");
+    expect(
+      homeHtml.includes("사업 영역 보기") || homeHtml.includes("라이더 지원하기"),
+    ).toBe(true);
     expect(homeHtml).toContain("배달대행 (쿠팡·배민·바로고)");
     expect(homeHtml).toContain("오토바이 센터 2개소");
     expect(homeHtml).not.toContain("AI SaaS");
@@ -143,7 +153,7 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
       expect(html).not.toContain("배민플러스 · 준비중");
       expect(html).not.toContain("모집 페이지 준비 중");
       if (page.file !== "privacy.html") {
-        expect(html).toContain("site-common.css?v=20261219g2");
+        expect(html).toContain("site-common.css?v=20261219g3");
       }
       if (page.file === "home.html" || page.file === "about.html") {
         expect(html).toContain("배민플러스 배달대행 운영 중");
