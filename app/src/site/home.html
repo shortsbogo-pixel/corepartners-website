@@ -18,7 +18,8 @@
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.1/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
-<link rel="stylesheet" href="/assets/site-common.css?v=20261219m2">
+<link rel="preload" as="image" href="/assets/hero-visual-bg.webp?v=20261219m3" fetchpriority="high">
+<link rel="stylesheet" href="/assets/site-common.css?v=20261219m3">
 <link rel="stylesheet" href="/assets/site-widget.css?v=b5074d1a">
 <script type="application/ld+json">
 {
@@ -224,36 +225,47 @@
   </div>
 </div>
 <header class="hero hero-home" id="heroHome">
-  <div class="hero-geo-grid" aria-hidden="true"></div>
-  <div class="hero-geo-orb orb-1" aria-hidden="true"></div>
-  <div class="hero-geo-orb orb-2" aria-hidden="true"></div>
-  <svg class="hero-geo-svg" viewBox="0 0 1440 580" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-    <circle class="g-ring" cx="1160" cy="140" r="240" />
-    <circle class="g-ring" cx="1160" cy="140" r="360" />
-    <circle class="g-ring" cx="220" cy="480" r="210" />
-    <path class="g-line" d="M -40 470 Q 340 310 740 350 T 1500 130" />
-    <path class="g-line" d="M -40 530 Q 420 410 860 320 T 1500 240" />
-    <path class="g-line" d="M 1500 440 Q 1060 470 640 350 T -60 390" />
-    <path class="g-flow-b" d="M -40 470 Q 340 310 740 350 T 1500 130" />
-    <path class="g-flow-c" d="M -40 530 Q 420 410 860 320 T 1500 240" />
-    <path class="g-flow-y" d="M 1500 440 Q 1060 470 640 350 T -60 390" />
-    <circle class="g-node" cx="290" cy="365" r="4" />
-    <circle class="g-node" cx="1180" cy="205" r="4.5" />
-    <circle class="g-node-y" cx="1040" cy="330" r="4" />
-    <circle class="g-node" cx="1290" cy="260" r="3.5" />
-  </svg>
-  <div class="wrap">
-    <span class="eyebrow"><span class="dot"></span>대전 직영 오토바이 센터 2곳 · 4대 배달 플랫폼 파트너</span>
-    <h1>대전 지역 라이더를 위한<br><span class="grad">No.1 토탈 모빌리티 솔루션</span></h1>
-    <p class="sub">내연·전기 오토바이 렌트·리스부터 직영 센터 정비, 사고 대물보험 처리, 4대 배달대행 파트너십까지 한 번에</p>
+  <div class="hero-flare" id="heroFlare" aria-hidden="true"></div>
+  <div class="hero-bokeh" aria-hidden="true"><span></span><span></span><span></span></div>
+  <div class="wrap hero-top">
+    <span class="eyebrow"><span class="dot"></span>대전 배달 인프라 · 오토바이 센터</span>
+    <h1>대전 배달 인프라<br><span class="grad">쿠팡이츠플러스 · 배달대행 · 오토바이센터</span></h1>
+    <p class="sub">쿠팡·배민·바로고 공식 협력사부터 오토바이 정비·렌트까지, 대전의 배달을 하나로 연결합니다.</p>
+  </div>
+  <div class="hero-stage">
+    <img class="hero-bg-img" id="heroBgLayer" src="/assets/hero-visual-bg.webp?v=20261219m3" alt="대전 코아파트너스 직영 오토바이 정비센터와 도심 라이더 주행" width="1408" height="768" fetchpriority="high" decoding="async">
+    <div class="hero-stage-fade" aria-hidden="true"></div>
+    <div class="hero-horizon-flash" aria-hidden="true"></div>
+    <svg class="hero-streaks" id="heroStreaks" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="cpCyanStreak" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#38BDF8" stop-opacity="0"/>
+          <stop offset="50%" stop-color="#38BDF8" stop-opacity=".92"/>
+          <stop offset="100%" stop-color="#E0F2FE" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="cpGoldStreak" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#E5B85C" stop-opacity="0"/>
+          <stop offset="50%" stop-color="#FFE6A7" stop-opacity=".95"/>
+          <stop offset="100%" stop-color="#C5A059" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <path class="s-cyan" d="M 380 480 Q 670 435 980 462 T 1480 410" stroke="url(#cpCyanStreak)"/>
+      <path class="s-gold" d="M 410 518 Q 710 478 1030 512 T 1490 478" stroke="url(#cpGoldStreak)"/>
+      <path class="s-cyan-2" d="M 340 548 Q 660 518 1000 564 T 1480 548" stroke="url(#cpCyanStreak)"/>
+      <path class="s-gold-2" d="M 520 442 Q 790 408 1090 426 T 1470 368" stroke="url(#cpGoldStreak)"/>
+      <circle class="s-node" cx="1165" cy="242" r="4"/>
+      <circle class="s-node s-node-g" cx="1272" cy="285" r="3.5"/>
+      <circle class="s-node" cx="1220" cy="196" r="3"/>
+    </svg>
+  </div>
+  <div class="wrap hero-dock">
     <div class="hero-cta">
-      <a class="btn btn-kakao" href="https://pf.kakao.com/_lKDxnX/chat" target="_blank" rel="noopener"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4h-13A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8v4l5-4h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg> 카카오톡 1:1 빠른 상담</a>
-      <a class="btn btn-outline-light" href="#services">서비스 자세히 보기 <span aria-hidden="true">↓</span></a>
+      <a class="btn btn-gold" href="tel:0426720901"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg> 대표문의</a>
+      <a class="btn btn-metallic" href="#services">사업 영역 보기 <span aria-hidden="true">↓</span></a>
     </div>
     <div class="hero-chips">
-      <span class="hero-chip"><svg class="i chip-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5z"/></svg>직영 센터 정비·사고 대물</span>
-      <span class="hero-chip"><svg class="i chip-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13.5 2.5 5 13.5h6l-.5 8 8.5-11h-6z"/></svg>고고로·PCX·NMAX 렌트·매매</span>
-      <span class="hero-chip"><svg class="i chip-ic kakao" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="6.5" cy="17.5" r="3"/><circle cx="17.5" cy="17.5" r="3"/><path d="M9.5 17.5h5M13.5 17.5l-2-7H8M11.5 10.5H15l2.5 7"/></svg>4대 배달대행 제휴</span>
+      <span class="hero-chip"><svg class="i chip-ic gold" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="6.5" cy="17.5" r="3"/><circle cx="17.5" cy="17.5" r="3"/><path d="M9.5 17.5h5M13.5 17.5l-2-7H8M11.5 10.5H15l2.5 7"/></svg>배달대행 (쿠팡·배민·바로고)</span>
+      <span class="hero-chip"><svg class="i chip-ic cyan" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5z"/></svg>오토바이 센터 2개소</span>
     </div>
     <a class="mstrip" href="/coupang-plus#promo">
       <span class="ms-tag">이번 주 미션</span>
@@ -265,7 +277,12 @@
 
 <!-- Main Business Hub — Bento Grid (3대 핵심 영역 + 4대 파트너사 배지 스트립) -->
 <section id="services" class="bento-sec"><div class="wrap">
-  <div class="bento-grid bento-float">
+  <div class="sec-head">
+    <div class="sec-kicker">Core Services</div>
+    <h2>대전 라이더를 위한 3대 핵심 솔루션</h2>
+    <p>원하시는 서비스를 선택하시면 상세 안내와 카카오톡 1:1 빠른 상담으로 바로 연결됩니다.</p>
+  </div>
+  <div class="bento-grid">
     <article class="bento-card b-navy reveal">
       <div class="bento-top">
         <span class="bento-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 19 6v5.5c0 4.4-3 8-7 9.5-4-1.5-7-5.1-7-9.5V6z"/></svg></span>

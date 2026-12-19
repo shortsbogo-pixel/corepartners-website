@@ -107,19 +107,23 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
     const rentHtml = fs.readFileSync(path.join(SITE_DIR, "rent.html"), "utf8");
     const centerHtml = fs.readFileSync(path.join(SITE_DIR, "center.html"), "utf8");
 
-    for (const modelImg of ["model-gogoro.webp", "model-pcx.webp", "model-nmax.webp"]) {
-      const p = path.join(APP_DIR, "public", "assets", modelImg);
+    for (const img of ["hero-visual-bg.webp", "model-gogoro.webp", "model-pcx.webp", "model-nmax.webp"]) {
+      const p = path.join(APP_DIR, "public", "assets", img);
       expect(fs.existsSync(p)).toBe(true);
       const sz = fs.statSync(p).size;
       expect(sz).toBeGreaterThan(1024);
-      expect(sz).toBeLessThanOrEqual(80 * 1024);
+      expect(sz).toBeLessThanOrEqual(img === "hero-visual-bg.webp" ? 150 * 1024 : 80 * 1024);
     }
 
+    expect(commonCss).toContain("#0B1528");
     expect(commonCss).toContain("#0F1E36");
-    expect(commonCss).toContain("#1E293B");
+    expect(commonCss).toContain("#E5B85C");
     expect(commonCss).toContain("#2563EB");
     expect(commonCss).toContain("#FEE500");
     expect(commonCss).toContain("--maxw:1200px");
+    expect(commonCss).toContain(".hero-stage{");
+    expect(commonCss).toContain(".btn-gold{");
+    expect(commonCss).toContain(".btn-metallic{");
     expect(commonCss).toContain("bento-grid");
     expect(commonCss).toContain("hero-rent-split");
     expect(commonCss).toContain(".btn-kakao{");
@@ -129,16 +133,17 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
     expect(commonCss.toLowerCase()).not.toContain("#d1fe17");
     expect(coupangCss.toLowerCase()).not.toContain("#d1fe17");
 
-    expect(homeHtml).toContain("대전 지역 라이더를 위한");
-    expect(homeHtml).toContain("No.1 토탈 모빌리티 솔루션");
-    expect(homeHtml).toContain("카카오톡 1:1 빠른 상담");
-    expect(homeHtml).toContain("서비스 자세히 보기");
+    expect(homeHtml).toContain("대전 배달 인프라 · 오토바이 센터");
+    expect(homeHtml).toContain("쿠팡이츠플러스 · 배달대행 · 오토바이센터");
+    expect(homeHtml).toContain("hero-visual-bg.webp?v=20261219m3");
+    expect(homeHtml).toContain("hero-stage");
+    expect(homeHtml).toContain("btn-metallic");
+    expect(homeHtml).toContain("사업 영역 보기");
     expect(homeHtml).toContain("정비 &amp; 사고 대물보험 처리");
     expect(homeHtml).toContain("배달대행 파트너십");
     expect(homeHtml).toContain("코아바이크 자양센터");
     expect(homeHtml).toContain("진바이크 용전센터");
     expect(homeHtml).toContain("MotorcycleRepair");
-    expect(homeHtml).not.toContain("hero-visual-bg.webp");
     expect(homeHtml).not.toContain("AI SaaS");
 
     expect(rentHtml).toContain("전기 vs 내연기관");
@@ -162,7 +167,7 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
         expect(html).not.toContain(word);
       }
       if (page.file !== "privacy.html") {
-        expect(html).toContain("site-common.css?v=20261219m2");
+        expect(html).toContain("site-common.css?v=20261219m3");
         expect(html).toContain("정비·사고처리");
         expect(html).toContain("렌트·리스·매매");
         expect(html).toContain("배달대행 파트너십");
