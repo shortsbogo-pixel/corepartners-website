@@ -94,7 +94,7 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
     expect(secHeaders).toContain("font-src 'self' data:");
   });
 
-  test("6. 컬러안 B(Royal Navy × Electric Cobalt)와 모션 1(네트워크·라이트 스윕)이 반영되고 구형 라임 색상이 제거되었다", () => {
+  test("6. 다크 네이비·웜 골드 메인 히어로 개편(플래시/빛줄기/패럴랙스/WebP)과 배민플러스 표기가 정상 반영된다", () => {
     const commonCss = fs.readFileSync(
       path.join(APP_DIR, "public", "assets", "site-common.css"),
       "utf8",
@@ -104,18 +104,36 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
       "utf8",
     );
     const homeHtml = fs.readFileSync(path.join(SITE_DIR, "home.html"), "utf8");
+    const heroWebpPath = path.join(APP_DIR, "public", "assets", "hero-visual-bg.webp");
 
-    expect(commonCss).toContain("#07132A");
-    expect(commonCss).toContain("#2563EB");
-    expect(commonCss).toContain("#60A5FA");
-    expect(commonCss).toContain("cpShimmer");
-    expect(commonCss).toContain("cpBtnShine");
+    expect(fs.existsSync(heroWebpPath)).toBe(true);
+    const heroWebpSize = fs.statSync(heroWebpPath).size;
+    expect(heroWebpSize).toBeGreaterThan(1024);
+    expect(heroWebpSize).toBeLessThanOrEqual(180 * 1024);
+
+    expect(commonCss).toContain("#0B1528");
+    expect(commonCss).toContain("#112240");
+    expect(commonCss).toContain("#E5B85C");
+    expect(commonCss).toContain("#C5A059");
+    expect(commonCss).toContain("#CBD5E1");
+    expect(commonCss).toContain("#2FA4B8");
+    expect(commonCss).toContain("cpFlareBreathe");
+    expect(commonCss).toContain("cpStreakFlow");
+    expect(commonCss).toContain("cpGoldSweep");
     expect(commonCss).toContain("prefers-reduced-motion");
     expect(commonCss.toLowerCase()).not.toContain("#d1fe17");
     expect(coupangCss.toLowerCase()).not.toContain("#d1fe17");
 
-    expect(homeHtml).toContain("hero-home");
-    expect(homeHtml).toContain("heroFxCanvas");
+    expect(homeHtml).toContain("hero-visual-bg.webp");
+    expect(homeHtml).toContain("hero-flare");
+    expect(homeHtml).toContain("hero-streaks");
+    expect(homeHtml).toContain("대전 배달 인프라 · 오토바이 센터");
+    expect(homeHtml).toContain("쿠팡이츠플러스 · 배달대행 · 오토바이센터");
+    expect(homeHtml).toContain("대표문의");
+    expect(homeHtml).toContain("사업 영역 보기");
+    expect(homeHtml).toContain("배달대행 (쿠팡·배민·바로고)");
+    expect(homeHtml).toContain("오토바이 센터 2개소");
+    expect(homeHtml).not.toContain("AI SaaS");
     expect(homeHtml).toContain("prefers-reduced-motion");
 
     for (const page of PUBLIC_PAGES) {
@@ -124,7 +142,7 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
       expect(html).not.toContain("배민플러스 · 준비중");
       expect(html).not.toContain("모집 페이지 준비 중");
       if (page.file !== "privacy.html") {
-        expect(html).toContain("site-common.css?v=20261219b1");
+        expect(html).toContain("site-common.css?v=20261219g1");
       }
       if (page.file === "home.html" || page.file === "about.html") {
         expect(html).toContain("배민플러스 배달대행 운영 중");
