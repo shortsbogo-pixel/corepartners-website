@@ -88,7 +88,7 @@ body.page-home .gnb .cta:hover{background:#E5B85C;color:#0B1528;box-shadow:0 0 1
 @keyframes cpGoldSweep{0%,14%{background-position:100% 50%}54%,68%{background-position:0% 50%}100%{background-position:100% 50%}}
 @keyframes cpGoldBtnShine{0%,52%{left:-70%}82%,100%{left:145%}}
 
-.hero.hero-home{padding:54px 0 46px;background:linear-gradient(165deg,#0B1528 0%,#112240 54%,#0B1528 100%);isolation:isolate}
+.hero.hero-home{padding:54px 0 46px;background:linear-gradient(165deg,#0B1528 0%,#112240 54%,#0B1528 100%);isolation:isolate;overflow:hidden;overflow-clip-margin:0}
 .hero.hero-home::before{display:none}
 .hero.hero-home .wrap{position:relative;z-index:3;max-width:960px}
 .hero-bg-layer{position:absolute;inset:-5%;z-index:0;pointer-events:none;will-change:transform}
@@ -96,7 +96,7 @@ body.page-home .gnb .cta:hover{background:#E5B85C;color:#0B1528;box-shadow:0 0 1
 .hero-bg-mask{position:absolute;inset:0;background:linear-gradient(180deg,#0B1528 0%,rgba(11,21,40,.42) 22%,rgba(11,21,40,.58) 58%,rgba(11,21,40,.92) 89%,#0B1528 100%),radial-gradient(ellipse at 50% 42%,rgba(11,21,40,.18) 0%,rgba(11,21,40,.66) 78%)}
 .hero-flare{position:absolute;top:-84px;right:-62px;width:440px;height:440px;border-radius:50%;pointer-events:none;z-index:1;background:radial-gradient(circle,rgba(255,244,205,.52) 0%,rgba(229,184,92,.32) 22%,rgba(47,164,184,.12) 48%,transparent 72%);filter:blur(26px);will-change:transform,opacity;animation:cpFlareBreathe 5.2s ease-in-out infinite}
 .hero-flare::after{content:"";position:absolute;left:18%;top:50%;width:165%;height:2px;transform:translate(-18%,-50%) rotate(-24deg);background:linear-gradient(90deg,transparent 0%,rgba(229,184,92,.28) 38%,rgba(255,248,220,.72) 50%,rgba(47,164,184,.24) 64%,transparent 100%);filter:blur(1.5px)}
-.hero-streaks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;opacity:.9;will-change:transform}
+.hero-streaks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;opacity:.88;will-change:transform;-webkit-mask-image:radial-gradient(ellipse 36% 52% at 50% 42%,rgba(0,0,0,.08) 0%,rgba(0,0,0,.38) 58%,rgba(0,0,0,1) 100%);mask-image:radial-gradient(ellipse 36% 52% at 50% 42%,rgba(0,0,0,.08) 0%,rgba(0,0,0,.38) 58%,rgba(0,0,0,1) 100%)}
 .hero-streaks .hk-guide{fill:none;stroke:rgba(203,213,225,.08);stroke-width:1.2}
 .hero-streaks .hk-cyan{fill:none;stroke:#2FA4B8;stroke-width:2;stroke-linecap:round;stroke-dasharray:88 332;animation:cpStreakFlow 5.6s linear infinite;filter:drop-shadow(0 0 6px rgba(47,164,184,.72))}
 .hero-streaks .hk-gold{fill:none;stroke:#E5B85C;stroke-width:2.2;stroke-linecap:round;stroke-dasharray:106 314;animation:cpStreakFlow 6.8s linear infinite;filter:drop-shadow(0 0 7px rgba(229,184,92,.78))}
@@ -110,6 +110,7 @@ body.page-home .gnb .cta:hover{background:#E5B85C;color:#0B1528;box-shadow:0 0 1
 .hero.hero-home .eyebrow .dot{width:8px;height:8px;background:#F5C963;box-shadow:0 0 12px rgba(245,201,99,.92);animation:cpGoldPulse 2.2s ease-in-out infinite}
 .hero.hero-home h1{margin-top:22px;font-size:clamp(24px,6.9vw,52px);line-height:1.22;letter-spacing:-.035em;color:#FFFFFF;text-shadow:0 4px 24px rgba(4,10,22,.56)}
 .hero.hero-home h1 .grad{display:inline-block;background:linear-gradient(108deg,#C5A059 0%,#E5B85C 36%,#FFF3C4 50%,#E5B85C 64%,#C5A059 100%);background-size:240% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:cpGoldSweep 4.8s ease-in-out infinite;text-shadow:none}
+.hero.hero-home h1 .grad-seg,.hero.hero-home h1 .grad-sep{display:inline}
 .hero.hero-home .sub{margin:16px auto 0;color:#CBD5E1;font-size:clamp(14.5px,3.6vw,17.5px);font-weight:500;max-width:44ch;line-height:1.66}
 .hero.hero-home .sub::after{display:none}
 .hero.hero-home .hero-cta{margin-top:26px;display:flex;gap:11px;justify-content:center;flex-wrap:wrap}
@@ -269,6 +270,8 @@ img.mark{display:block}
 section{padding:32px 0 4px}
 .hero{padding:38px 0 14px}
 .hero.hero-home{padding:38px 0 36px}
+.hero.hero-home h1 .grad-seg{display:block}
+.hero.hero-home h1 .grad-sep{display:none}
 .hero.hero-home .hero-bg-img{object-position:62% 40%;opacity:.58}
 .hero.hero-home .hero-cta{flex-direction:column;align-items:stretch;max-width:310px;margin:24px auto 0;gap:10px}
 .hero.hero-home .btn-gold,.hero.hero-home .btn-outline-scroll{width:100%}

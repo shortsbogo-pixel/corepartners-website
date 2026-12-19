@@ -128,7 +128,8 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
     expect(homeHtml).toContain("hero-flare");
     expect(homeHtml).toContain("hero-streaks");
     expect(homeHtml).toContain("대전 배달 인프라 · 오토바이 센터");
-    expect(homeHtml).toContain("쿠팡이츠플러스 · 배달대행 · 오토바이센터");
+    expect(homeHtml).toContain("쿠팡이츠플러스");
+    expect(homeHtml).toContain("배달대행 · 오토바이센터");
     expect(homeHtml).toContain("대표문의");
     expect(homeHtml).toContain("사업 영역 보기");
     expect(homeHtml).toContain("배달대행 (쿠팡·배민·바로고)");
@@ -142,7 +143,7 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
       expect(html).not.toContain("배민플러스 · 준비중");
       expect(html).not.toContain("모집 페이지 준비 중");
       if (page.file !== "privacy.html") {
-        expect(html).toContain("site-common.css?v=20261219g1");
+        expect(html).toContain("site-common.css?v=20261219g2");
       }
       if (page.file === "home.html" || page.file === "about.html") {
         expect(html).toContain("배민플러스 배달대행 운영 중");
