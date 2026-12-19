@@ -121,8 +121,13 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
     for (const page of PUBLIC_PAGES) {
       const html = fs.readFileSync(path.join(SITE_DIR, page.file), "utf8");
       expect(html.toLowerCase()).not.toContain("#d1fe17");
+      expect(html).not.toContain("배민플러스 · 준비중");
+      expect(html).not.toContain("모집 페이지 준비 중");
       if (page.file !== "privacy.html") {
         expect(html).toContain("site-common.css?v=20261219b1");
+      }
+      if (page.file === "home.html" || page.file === "about.html") {
+        expect(html).toContain("배민플러스 배달대행 운영 중");
       }
     }
   });
