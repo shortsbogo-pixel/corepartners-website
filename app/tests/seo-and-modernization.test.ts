@@ -94,7 +94,7 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
     expect(secHeaders).toContain("font-src 'self' data:");
   });
 
-  test("6. 다크 네이비·웜 골드 메인 히어로 개편(플래시/빛줄기/패럴랙스/WebP)과 배민플러스 표기가 정상 반영된다", () => {
+  test("6. 토탈 모빌리티 디자인 시스템(딥 네이비·비비드 블루·카카오 CTA·4축 GNB·Bento Grid·3대 기종·Local SEO)과 제외 키워드 차단이 정상 반영된다", () => {
     const commonCss = fs.readFileSync(
       path.join(APP_DIR, "public", "assets", "site-common.css"),
       "utf8",
@@ -104,56 +104,67 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
       "utf8",
     );
     const homeHtml = fs.readFileSync(path.join(SITE_DIR, "home.html"), "utf8");
-    const heroWebpPath = path.join(APP_DIR, "public", "assets", "hero-visual-bg.webp");
+    const rentHtml = fs.readFileSync(path.join(SITE_DIR, "rent.html"), "utf8");
+    const centerHtml = fs.readFileSync(path.join(SITE_DIR, "center.html"), "utf8");
 
-    expect(fs.existsSync(heroWebpPath)).toBe(true);
-    const heroWebpSize = fs.statSync(heroWebpPath).size;
-    expect(heroWebpSize).toBeGreaterThan(1024);
-    expect(heroWebpSize).toBeLessThanOrEqual(180 * 1024);
+    for (const modelImg of ["model-gogoro.webp", "model-pcx.webp", "model-nmax.webp"]) {
+      const p = path.join(APP_DIR, "public", "assets", modelImg);
+      expect(fs.existsSync(p)).toBe(true);
+      const sz = fs.statSync(p).size;
+      expect(sz).toBeGreaterThan(1024);
+      expect(sz).toBeLessThanOrEqual(80 * 1024);
+    }
 
-    expect(commonCss).toContain("#0B1528");
-    expect(commonCss).toContain("#112240");
-    expect(commonCss).toContain("#E5B85C");
-    expect(commonCss).toContain("#C5A059");
-    expect(commonCss).toContain("#CBD5E1");
-    expect(commonCss).toContain("#2FA4B8");
-    expect(commonCss).toContain("cpFlareBreathe");
-    expect(commonCss).toContain("cpBokehFloat");
-    expect(commonCss).toContain("cpHorizonFlash");
-    expect(commonCss).toContain("cpStreakFlow");
-    expect(commonCss).toContain("cpGoldSweep");
-    expect(commonCss).toContain("hero-stage");
-    expect(commonCss).toContain("btn-metallic");
+    expect(commonCss).toContain("#0F1E36");
+    expect(commonCss).toContain("#1E293B");
+    expect(commonCss).toContain("#2563EB");
+    expect(commonCss).toContain("#FEE500");
+    expect(commonCss).toContain("--maxw:1200px");
+    expect(commonCss).toContain("bento-grid");
+    expect(commonCss).toContain("hero-rent-split");
     expect(commonCss).toContain("prefers-reduced-motion");
     expect(commonCss.toLowerCase()).not.toContain("#d1fe17");
     expect(coupangCss.toLowerCase()).not.toContain("#d1fe17");
 
-    expect(homeHtml).toContain("hero-visual-bg.webp?v=20261219g3");
-    expect(homeHtml).toContain("hero-stage");
-    expect(homeHtml).toContain("hero-bokeh");
-    expect(homeHtml).toContain("hero-horizon-flash");
-    expect(homeHtml).toContain("hero-flare");
-    expect(homeHtml).toContain("hero-streaks");
-    expect(homeHtml).toContain("btn-metallic");
-    expect(homeHtml).toContain("대전 배달 인프라 · 오토바이 센터");
-    expect(homeHtml).toContain("쿠팡이츠플러스");
-    expect(homeHtml).toContain("배달대행 · 오토바이센터");
-    expect(homeHtml).toContain("대표문의");
-    expect(
-      homeHtml.includes("사업 영역 보기") || homeHtml.includes("라이더 지원하기"),
-    ).toBe(true);
-    expect(homeHtml).toContain("배달대행 (쿠팡·배민·바로고)");
-    expect(homeHtml).toContain("오토바이 센터 2개소");
+    expect(homeHtml).toContain("대전 지역 라이더를 위한");
+    expect(homeHtml).toContain("No.1 토탈 모빌리티 솔루션");
+    expect(homeHtml).toContain("카카오톡 1:1 빠른 상담");
+    expect(homeHtml).toContain("서비스 자세히 보기");
+    expect(homeHtml).toContain("정비 &amp; 사고 대물보험 처리");
+    expect(homeHtml).toContain("배달대행 파트너십");
+    expect(homeHtml).toContain("코아바이크 자양센터");
+    expect(homeHtml).toContain("진바이크 용전센터");
+    expect(homeHtml).toContain("MotorcycleRepair");
+    expect(homeHtml).not.toContain("hero-visual-bg.webp");
     expect(homeHtml).not.toContain("AI SaaS");
-    expect(homeHtml).toContain("prefers-reduced-motion");
 
+    expect(rentHtml).toContain("전기 vs 내연기관");
+    expect(rentHtml).toContain("고고로 (Gogoro)");
+    expect(rentHtml).toContain("혼다 PCX");
+    expect(rentHtml).toContain("야마하 NMAX");
+    expect(rentHtml).toContain("model-gogoro.webp");
+    expect(rentHtml).toContain("model-pcx.webp");
+    expect(rentHtml).toContain("model-nmax.webp");
+    expect(rentHtml).toContain("중고 오토바이 매매");
+
+    expect(centerHtml).toContain("사고 대물보험 처리 3단계");
+    expect(centerHtml).toContain("코아바이크 자양센터");
+    expect(centerHtml).toContain("진바이크 용전센터");
+
+    const forbidden = ["예비창업자", "정부지원사업", "자금조달", "공간입주", "배민플러스 · 준비중", "모집 페이지 준비 중"];
     for (const page of PUBLIC_PAGES) {
       const html = fs.readFileSync(path.join(SITE_DIR, page.file), "utf8");
       expect(html.toLowerCase()).not.toContain("#d1fe17");
-      expect(html).not.toContain("배민플러스 · 준비중");
-      expect(html).not.toContain("모집 페이지 준비 중");
+      for (const word of forbidden) {
+        expect(html).not.toContain(word);
+      }
       if (page.file !== "privacy.html") {
-        expect(html).toContain("site-common.css?v=20261219g3");
+        expect(html).toContain("site-common.css?v=20261219m1");
+        expect(html).toContain("정비·사고처리");
+        expect(html).toContain("렌트·리스·매매");
+        expect(html).toContain("배달대행 파트너십");
+        expect(html).toContain("센터안내·상담");
+        expect(html).toContain("카카오톡 빠른 상담");
       }
       if (page.file === "home.html" || page.file === "about.html") {
         expect(html).toContain("배민플러스 배달대행 운영 중");

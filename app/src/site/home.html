@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#0B1528">
-<title>코아파트너스 · 대전 배달 인프라 종합기업 | 쿠팡·배민 협력사, 배달대행, 오토바이센터</title>
-<meta name="description" content="코아파트너스 — 대전 쿠팡이츠플러스·배민플러스 공식 협력사. 바로고 B2B·꼬르륵 배달대행, 진바이크·코아바이크 오토바이센터 직접운영. 라이더 모집·배달 운영·정산 관리·오토바이 지원. 대표문의 042-672-0901.">
-<meta property="og:title" content="코아파트너스 · 배달 플랫폼부터 라이더 인프라까지">
-<meta property="og:description" content="대전 쿠팡·배민 공식 협력사 + 배달대행 + 오토바이센터. 라이더와 플랫폼, 현장을 연결합니다.">
+<meta name="theme-color" content="#0F1E36">
+<title>코어파트너스 | 대전 오토바이 렌트·리스·정비·배달대행 토탈 모빌리티</title>
+<meta name="description" content="대전 지역 라이더를 위한 No.1 토탈 모빌리티 솔루션. 고고로 전기 오토바이, 혼다 PCX, 야마하 NMAX 렌트·리스·중고매매, 직영 센터 정비 및 사고 대물보험 처리, 바로고·꼬르륵·쿠팡이츠플러스·배민플러스 파트너십.">
+<meta property="og:title" content="코어파트너스 | 대전 오토바이 렌트·리스·정비·배달대행 토탈 모빌리티">
+<meta property="og:description" content="내연·전기 오토바이 렌트·리스부터 직영 센터 정비, 사고 대물보험 처리, 4대 배달대행 파트너십까지 한 번에. 카카오톡 1:1 빠른 상담.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://corepartners.kr/">
 <meta property="og:image" content="https://corepartners.kr/og.png">
@@ -18,8 +18,7 @@
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.1/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
-<link rel="preload" as="image" href="/assets/hero-visual-bg.webp?v=20261219g3" fetchpriority="high">
-<link rel="stylesheet" href="/assets/site-common.css?v=20261219g3">
+<link rel="stylesheet" href="/assets/site-common.css?v=20261219m1">
 <link rel="stylesheet" href="/assets/site-widget.css?v=b5074d1a">
 <script type="application/ld+json">
 {
@@ -29,11 +28,11 @@
       "@type": "Organization",
       "@id": "https://corepartners.kr/#organization",
       "name": "코아파트너스",
-      "alternateName": "CORE PARTNERS",
+      "alternateName": ["CORE PARTNERS", "코어파트너스"],
       "url": "https://corepartners.kr/",
       "logo": "https://corepartners.kr/assets/logo-mark.webp",
       "telephone": "042-672-0901",
-      "description": "대전 지역 쿠팡이츠플러스 라이더 운영, 배달대행, 배달용 오토바이 정비·렌트를 운영하는 코아파트너스.",
+      "description": "대전 지역 라이더를 위한 No.1 토탈 모빌리티 솔루션. 고고로·PCX·NMAX 오토바이 렌트·리스·중고매매, 직영 센터(코아바이크 자양센터·진바이크 용전센터) 정비·사고 대물보험 처리, 바로고·꼬르륵·쿠팡이츠플러스·배민플러스 파트너십.",
       "address": {
         "@type": "PostalAddress",
         "streetAddress": "동서대로 1623 (홍도동) 4층 401호",
@@ -46,6 +45,7 @@
         "name": "대전광역시"
       },
       "sameAs": [
+        "https://pf.kakao.com/_lKDxnX/chat",
         "https://blog.naver.com/core-coupang",
         "https://tv.naver.com/corepartners1"
       ]
@@ -53,8 +53,9 @@
     {
       "@type": "LocalBusiness",
       "@id": "https://corepartners.kr/#localbusiness",
-      "name": "코아파트너스",
+      "name": "코아파트너스 (코어파트너스)",
       "url": "https://corepartners.kr/",
+      "image": "https://corepartners.kr/og.png",
       "telephone": "042-672-0901",
       "parentOrganization": {
         "@id": "https://corepartners.kr/#organization"
@@ -69,14 +70,51 @@
       "areaServed": {
         "@type": "City",
         "name": "대전광역시"
+      },
+      "department": [
+        {
+          "@type": "MotorcycleRepair",
+          "@id": "https://corepartners.kr/center#corebike",
+          "name": "코아바이크 자양센터",
+          "telephone": "042-672-0901",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "백룡로22번길 3 (자양동)",
+            "addressLocality": "동구",
+            "addressRegion": "대전광역시",
+            "addressCountry": "KR"
+          }
+        },
+        {
+          "@type": "MotorcycleRepair",
+          "@id": "https://corepartners.kr/center#jinbike",
+          "name": "진바이크 용전센터",
+          "telephone": "042-672-0777",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "홍도로 68 (용전동 80-19)",
+            "addressLocality": "동구",
+            "addressRegion": "대전광역시",
+            "addressCountry": "KR"
+          }
+        }
+      ],
+      "hasOfferCatalog": {
+        "@type": "OfferCatalog",
+        "name": "대전 토탈 모빌리티 서비스",
+        "itemListElement": [
+          { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "직영 오토바이 정비 및 사고 대물보험 처리" } },
+          { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "고고로 전기 오토바이·혼다 PCX·야마하 NMAX 렌트·리스 및 중고 매매" } },
+          { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "바로고 B2B·꼬르륵·쿠팡이츠플러스·배민플러스 배달대행 파트너십" } }
+        ]
       }
     },
     {
       "@type": "WebPage",
       "@id": "https://corepartners.kr/#webpage",
       "url": "https://corepartners.kr/",
-      "name": "코아파트너스 · 대전 배달 인프라 종합기업",
-      "dateModified": "2026-09-21",
+      "name": "코어파트너스 | 대전 오토바이 렌트·리스·정비·배달대행 토탈 모빌리티",
+      "dateModified": "2026-12-19",
       "about": {
         "@id": "https://corepartners.kr/#organization"
       },
@@ -89,6 +127,7 @@
       "@type": "WebSite",
       "@id": "https://corepartners.kr/#website",
       "name": "코아파트너스",
+      "alternateName": "코어파트너스",
       "url": "https://corepartners.kr/",
       "publisher": {
         "@id": "https://corepartners.kr/#organization"
@@ -103,154 +142,118 @@
 
 <!-- Top bar -->
 <div class="topbar"><div class="wrap">
-  <a class="logo" href="/"><img class="mark" src="/assets/logo-mark.webp" alt="코아파트너스 CP 엠블럼" width="256" height="256"><span class="nm">CORE PARTNERS<small>코아파트너스</small></span></a>
-  <nav class="gnb">
-    <span class="has-sub"><a class="mn" href="/about">소개</a>
+  <a class="logo" href="/"><img class="mark" src="/assets/logo-mark.webp" alt="대전 코아파트너스 CP 로고" width="256" height="256"><span class="nm">CORE PARTNERS<small>코아파트너스</small></span></a>
+  <nav class="gnb" aria-label="주요 메뉴">
+    <span class="has-sub"><a class="mn" href="/center">정비·사고처리</a>
       <span class="subm">
-        <a href="/about">코아파트너스 소개</a>
-        <a href="/about#contact">회사 정보</a>
+        <a href="/center#center-service">직영 센터 정비·점검</a>
+        <a href="/center#accident">사고 대물보험 3단계 처리</a>
+        <a href="/center#center">코아바이크 자양 · 진바이크 용전</a>
+      </span>
+    </span>
+    <span class="has-sub"><a class="mn" href="/rent">렌트·리스·매매</a>
+      <span class="subm">
+        <a href="/rent#lineup">고고로 · PCX · NMAX 3대 라인업</a>
+        <a href="/rent#ev-pricing">전기 오토바이 일 요금표</a>
+        <a href="/rent#used">직영 점검 중고 오토바이 매매</a>
+        <a href="/rent#compare">렌트 vs 리스 · 연령대 안내</a>
+      </span>
+    </span>
+    <span class="has-sub"><a class="mn" href="/coupang-plus">배달대행 파트너십</a>
+      <span class="subm">
+        <a href="/coupang-plus">쿠팡이츠플러스 라이더 모집</a>
+        <a href="/coupang-plus#promo">이번 주 쿠팡플러스 미션</a>
+        <a href="/store">바로고 B2B · 꼬르륵 가맹점</a>
+        <a href="/#services">배민플러스 운영 안내</a>
+        <a href="/docs">라이더 준비 서류 안내</a>
+      </span>
+    </span>
+    <span class="has-sub"><a class="mn" href="/about">센터안내·상담</a>
+      <span class="subm">
+        <a href="/about">코아파트너스 회사소개</a>
+        <a href="/center#center">자양·용전 직영 센터 위치</a>
         <a href="/#contact">문의 · 오시는 길</a>
         <a href="/privacy">개인정보 처리방침</a>
       </span>
     </span>
-    <span class="has-sub"><a class="mn" href="/coupang-plus#start">시작 가이드</a>
-      <span class="subm">
-        <a href="/coupang-plus#start">5단계 시작 절차</a>
-        <a href="/docs">준비 서류 · 상세 안내</a>
-        <a href="/coupang-plus#apply">온라인 지원 신청</a>
-      </span>
-    </span>
-    <span class="has-sub"><a class="mn" href="/coupang-plus#benefits">혜택</a>
-      <span class="subm">
-        <a href="/coupang-plus#film">브랜드 영상 보기</a>
-        <a href="/coupang-plus#benefits">미션 · 수익 안내</a>
-        <a href="/coupang-plus#weekly">주간 누적 보상</a>
-        <a href="/coupang-plus#promo">이번 주 프로모션</a>
-        <a href="/coupang-plus#welfare">라이더 복지</a>
-        <a href="/coupang-plus#faq">자주 묻는 질문</a>
-      </span>
-    </span>
-    <span class="has-sub"><a class="mn" href="/center">센터 · 렌트</a>
-      <span class="subm">
-        <a href="/center">오토바이센터 서비스</a>
-        <a href="/rent">바이크 렌트 · 리스</a>
-        <a href="/center#accident">사고 · 보험 지원</a>
-        <a href="/center#center">진바이크 · 코아바이크</a>
-      </span>
-    </span>
-    <a class="mn" href="/coupang-plus#promo">이번주 쿠팡플러스미션</a>
-    <a class="mn mn-strong" href="/coupang-plus#apply-form">라이더 등록</a>
-    <a class="cta" href="tel:0426720901"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 3.5h3l1.5 4-2 1.5a12 12 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.5 5.7 2 2 0 0 1 6.5 3.5z"/></svg> 대표문의</a>
+    <a class="cta" href="https://pf.kakao.com/_lKDxnX/chat" target="_blank" rel="noopener"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4h-13A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8v4l5-4h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg> 카카오톡 빠른 상담</a>
     <button class="menu-toggle" id="menuToggle" aria-label="전체 메뉴 열기" aria-expanded="false" type="button"><span></span><span></span><span></span></button>
   </nav>
 </div></div>
 <div class="drawer" id="drawer">
   <div class="wrap">
     <div class="acc">
-      <button class="acc-h" type="button">소개 <i>▾</i></button>
+      <button class="acc-h" type="button">정비·사고처리 <i>▾</i></button>
       <div class="acc-b">
-        <a href="/about">코아파트너스 소개</a>
-        <a href="/about#contact">회사 정보</a>
+        <a href="/center#center-service">직영 센터 정비·점검</a>
+        <a href="/center#accident">사고 대물보험 3단계 처리</a>
+        <a href="/center#center">코아바이크 자양 · 진바이크 용전</a>
+      </div>
+    </div>
+    <div class="acc">
+      <button class="acc-h" type="button">렌트·리스·매매 <i>▾</i></button>
+      <div class="acc-b">
+        <a href="/rent#lineup">고고로 · PCX · NMAX 3대 라인업</a>
+        <a href="/rent#ev-pricing">전기 오토바이 일 요금표</a>
+        <a href="/rent#used">직영 점검 중고 오토바이 매매</a>
+        <a href="/rent#compare">렌트 vs 리스 · 연령대 안내</a>
+      </div>
+    </div>
+    <div class="acc">
+      <button class="acc-h" type="button">배달대행 파트너십 <i>▾</i></button>
+      <div class="acc-b">
+        <a href="/coupang-plus">쿠팡이츠플러스 라이더 모집</a>
+        <a href="/coupang-plus#promo">이번 주 쿠팡플러스 미션</a>
+        <a href="/coupang-plus#apply-form">라이더 온라인 지원 신청</a>
+        <a href="/store">바로고 B2B · 꼬르륵 가맹점 입점</a>
+        <a href="/#services">배민플러스 운영 중</a>
+        <a href="/docs">라이더 준비 서류 안내</a>
+      </div>
+    </div>
+    <div class="acc">
+      <button class="acc-h" type="button">센터안내·상담 <i>▾</i></button>
+      <div class="acc-b">
+        <a href="/about">코아파트너스 회사소개</a>
+        <a href="/center#center">자양·용전 직영 센터 안내</a>
         <a href="/#contact">문의 · 오시는 길</a>
+        <a href="https://pf.kakao.com/_lKDxnX/chat" target="_blank" rel="noopener">카카오톡 1:1 빠른 상담</a>
+        <a href="tel:0426720901">대표전화 042-672-0901</a>
         <a href="/privacy">개인정보 처리방침</a>
-      </div>
-    </div>
-    <div class="acc">
-      <button class="acc-h" type="button">시작 가이드 <i>▾</i></button>
-      <div class="acc-b">
-        <a href="/coupang-plus#start">5단계 시작 절차</a>
-        <a href="/docs">준비 서류 · 상세 안내</a>
-        <a href="/coupang-plus#apply">온라인 지원 신청</a>
-      </div>
-    </div>
-    <div class="acc">
-      <button class="acc-h" type="button">라이더 등록 <i>▾</i></button>
-      <div class="acc-b">
-        <a href="/coupang-plus#apply-form">온라인 지원 신청 (라이더 등록)</a>
-        <a href="/docs">준비 서류 안내</a>
-        <a href="tel:0426720901">전화로 등록 042-672-0901</a>
-      </div>
-    </div>
-    <div class="acc">
-      <button class="acc-h" type="button">이번주 쿠팡플러스미션 <i>▾</i></button>
-      <div class="acc-b">
-        <a href="/coupang-plus#promo">이번 주 프로모션 배너 보기</a>
-        <a href="/coupang-plus#film">브랜드 영상 보기</a>
-        <a href="/coupang-plus#benefits">미션 · 수익 안내</a>
-      </div>
-    </div>
-    <div class="acc">
-      <button class="acc-h" type="button">혜택 <i>▾</i></button>
-      <div class="acc-b">
-        <a href="/coupang-plus#film">브랜드 영상 보기</a>
-        <a href="/coupang-plus#benefits">미션 · 수익 안내</a>
-        <a href="/coupang-plus#weekly">주간 누적 보상</a>
-        <a href="/coupang-plus#promo">이번 주 프로모션</a>
-        <a href="/coupang-plus#welfare">라이더 복지</a>
-        <a href="/coupang-plus#faq">자주 묻는 질문</a>
-      </div>
-    </div>
-    <div class="acc">
-      <button class="acc-h" type="button">센터 · 렌트 <i>▾</i></button>
-      <div class="acc-b">
-        <a href="/center">오토바이센터 서비스</a>
-        <a href="/rent">바이크 렌트 · 리스</a>
-        <a href="/center#accident">사고 · 보험 지원</a>
-        <a href="/center#center">진바이크 · 코아바이크</a>
-      </div>
-    </div>
-    <div class="acc">
-      <button class="acc-h" type="button">서비스 <i>▾</i></button>
-      <div class="acc-b">
-        <a href="/coupang-plus">쿠팡이츠플러스 · 모집중</a>
-        <a href="/#services">배민플러스 · 운영 중</a>
-        <a href="/store">바로고 B2B · 꼬르륵 배달대행</a>
       </div>
     </div>
   </div>
 </div>
 <header class="hero hero-home" id="heroHome">
-  <div class="hero-flare" id="heroFlare" aria-hidden="true"></div>
-  <div class="hero-bokeh" aria-hidden="true">
-    <span class="bk bk-1"></span>
-    <span class="bk bk-2"></span>
-    <span class="bk bk-3"></span>
-  </div>
-  <div class="wrap hero-top">
-    <span class="eyebrow"><span class="dot"></span>대전 배달 인프라 · 오토바이 센터</span>
-    <h1>대전 배달 인프라<br><span class="grad"><span class="grad-seg">쿠팡이츠플러스</span><span class="grad-sep"> · </span><span class="grad-seg">배달대행 · 오토바이센터</span></span></h1>
-    <p class="sub">쿠팡·배민·바로고 공식 협력사부터 오토바이 정비·렌트까지, 대전의 배달을 하나로 연결합니다.</p>
-  </div>
-  <div class="hero-stage" id="heroStage">
-    <div class="hero-bg-layer" id="heroBgLayer" aria-hidden="true">
-      <img class="hero-bg-img" src="/assets/hero-visual-bg.webp?v=20261219g3" alt="코아파트너스 오토바이 정비센터와 대전 도심 배달 라이더" width="1600" height="900" fetchpriority="high">
-    </div>
-    <div class="hero-stage-fade" aria-hidden="true"></div>
-    <div class="hero-horizon-flash" aria-hidden="true"></div>
-    <svg class="hero-streaks" id="heroStreaks" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-      <path class="hk-guide" d="M 780 515 Q 920 565 1130 665 T 1620 820" />
-      <path class="hk-guide" d="M 760 520 Q 860 615 980 730 T 1240 915" />
-      <path class="hk-guide" d="M 810 510 Q 1040 465 1310 380 T 1620 265" />
-      <path class="hk-cyan" d="M 765 518 Q 890 595 1045 705 T 1380 910" />
-      <path class="hk-gold hk-d1" d="M 785 512 Q 950 555 1185 625 T 1620 715" />
-      <path class="hk-cyan hk-d2" d="M 745 524 Q 775 645 875 760 T 1120 915" />
-      <path class="hk-gold hk-d3" d="M 820 508 Q 1055 462 1325 372 T 1620 250" />
-      <path class="hk-cyan hk-d4" d="M 800 502 Q 1020 390 1280 285 T 1615 160" />
-      <circle class="hk-node-c" cx="1235" cy="395" r="4" />
-      <circle class="hk-node-g" cx="1312" cy="342" r="4.5" />
-      <circle class="hk-node-c" cx="1418" cy="382" r="3.8" />
-      <circle class="hk-node-g" cx="1165" cy="438" r="3.4" />
-      <circle class="hk-node-c" cx="1352" cy="292" r="3.2" />
-    </svg>
-  </div>
-  <div class="wrap hero-dock">
+  <div class="hero-geo-grid" aria-hidden="true"></div>
+  <div class="hero-geo-orb orb-1" aria-hidden="true"></div>
+  <div class="hero-geo-orb orb-2" aria-hidden="true"></div>
+  <svg class="hero-geo-svg" viewBox="0 0 1440 580" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    <circle class="g-ring" cx="1160" cy="140" r="240" />
+    <circle class="g-ring" cx="1160" cy="140" r="360" />
+    <circle class="g-ring" cx="220" cy="480" r="210" />
+    <path class="g-line" d="M -40 470 Q 340 310 740 350 T 1500 130" />
+    <path class="g-line" d="M -40 530 Q 420 410 860 320 T 1500 240" />
+    <path class="g-line" d="M 1500 440 Q 1060 470 640 350 T -60 390" />
+    <path class="g-flow-b" d="M -40 470 Q 340 310 740 350 T 1500 130" />
+    <path class="g-flow-c" d="M -40 530 Q 420 410 860 320 T 1500 240" />
+    <path class="g-flow-y" d="M 1500 440 Q 1060 470 640 350 T -60 390" />
+    <circle class="g-node" cx="290" cy="365" r="4" />
+    <circle class="g-node" cx="1180" cy="205" r="4.5" />
+    <circle class="g-node-y" cx="1040" cy="330" r="4" />
+    <circle class="g-node" cx="1290" cy="260" r="3.5" />
+  </svg>
+  <div class="wrap">
+    <span class="eyebrow"><span class="dot"></span>대전 직영 오토바이 센터 2곳 · 4대 배달 플랫폼 파트너</span>
+    <h1>대전 지역 라이더를 위한<br><span class="grad">No.1 토탈 모빌리티 솔루션</span></h1>
+    <p class="sub">내연·전기 오토바이 렌트·리스부터 직영 센터 정비, 사고 대물보험 처리, 4대 배달대행 파트너십까지 한 번에</p>
     <div class="hero-cta">
-      <a class="btn btn-gold" href="tel:0426720901"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 3.5h3l1.5 4-2 1.5a12 12 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.5 5.7 2 2 0 0 1 6.5 3.5z"/></svg> 대표문의</a>
-      <a class="btn btn-metallic" href="#services">사업 영역 보기 <span aria-hidden="true">↓</span></a>
+      <a class="btn btn-kakao" href="https://pf.kakao.com/_lKDxnX/chat" target="_blank" rel="noopener"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4h-13A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8v4l5-4h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg> 카카오톡 1:1 빠른 상담</a>
+      <a class="btn btn-outline-light" href="#services">서비스 자세히 보기 <span aria-hidden="true">↓</span></a>
     </div>
     <div class="hero-chips">
-      <span class="hero-chip"><svg class="i chip-ic gold" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="6.5" cy="17.5" r="3"/><circle cx="17.5" cy="17.5" r="3"/><path d="M9.5 17.5h5M13.5 17.5l-2-7H8M11.5 10.5H15l2.5 7"/><rect x="3.5" y="7" width="4.5" height="4" rx="1"/></svg>배달대행 (쿠팡·배민·바로고)</span>
-      <span class="hero-chip"><svg class="i chip-ic cyan" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5z"/></svg>오토바이 센터 2개소</span>
+      <span class="hero-chip"><svg class="i chip-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5z"/></svg>직영 센터 정비·사고 대물</span>
+      <span class="hero-chip"><svg class="i chip-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13.5 2.5 5 13.5h6l-.5 8 8.5-11h-6z"/></svg>고고로·PCX·NMAX 렌트·매매</span>
+      <span class="hero-chip"><svg class="i chip-ic kakao" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="6.5" cy="17.5" r="3"/><circle cx="17.5" cy="17.5" r="3"/><path d="M9.5 17.5h5M13.5 17.5l-2-7H8M11.5 10.5H15l2.5 7"/></svg>4대 배달대행 제휴</span>
     </div>
     <a class="mstrip" href="/coupang-plus#promo">
       <span class="ms-tag">이번 주 미션</span>
@@ -260,61 +263,101 @@
   </div>
 </header>
 
-<!-- Wayfinding -->
-<section class="finder"><div class="wrap">
-  <div class="finder-h">
-    <div class="k">Find your way</div>
-    <h2>무엇을 찾고 계신가요?</h2>
-    <p>필요하신 것을 골라주세요. 바로 안내해 드립니다.</p>
+<!-- Main Business Hub — Bento Grid (3대 핵심 영역 + 4대 파트너사 배지 스트립) -->
+<section id="services" class="bento-sec"><div class="wrap">
+  <div class="bento-grid bento-float">
+    <article class="bento-card b-navy reveal">
+      <div class="bento-top">
+        <span class="bento-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 19 6v5.5c0 4.4-3 8-7 9.5-4-1.5-7-5.1-7-9.5V6z"/></svg></span>
+        <span class="bento-badge">직영 2개 센터</span>
+      </div>
+      <h3>정비 &amp; 사고 대물보험 처리</h3>
+      <p>직영 센터 2곳(<b>코아바이크 자양센터 · 진바이크 용전센터</b>) 전문 정비와 사고 발생 시 신속한 대물보험 처리를 원스톱으로 지원합니다.</p>
+      <ul class="bento-list">
+        <li>일반 정비 · 타이어 · 소모품 · 라이더 장비 지원</li>
+        <li>사고 접수 → 센터 입고·보험사 협의 → 신속 수리 출고</li>
+        <li>수리 기간 중 대차(렌트) 연계 상담</li>
+      </ul>
+      <div class="bento-acts">
+        <a class="bento-go" href="/center">정비·사고처리 보기 →</a>
+        <a class="bento-sublink" href="/center#accident">사고 3단계 절차</a>
+      </div>
+    </article>
+
+    <article class="bento-card b-blue reveal">
+      <div class="bento-top">
+        <span class="bento-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="4.2"/><path d="M11 11l9.5 9.5M17.5 17.5l2-2M14.2 14.2l2-2"/></svg></span>
+        <span class="bento-badge">EV 일 9,500원~</span>
+      </div>
+      <h3>내연·전기 오토바이 렌트·리스 &amp; 중고 매매</h3>
+      <p><b>고고로(Gogoro)</b> 전기 오토바이, <b>혼다 PCX</b>, <b>야마하 NMAX</b> 등 인기 기종 신차 렌트·리스와 직영 센터 검증 중고 오토바이 매매를 제공합니다.</p>
+      <ul class="bento-list">
+        <li>전기(EV) · 내연기관 맞춤형 단기 렌트 / 장기 리스</li>
+        <li>직영 센터 직접 점검·정비 완료 중고 매물 안내</li>
+        <li>연령대별 · 유상운송 보험 조건 1:1 상담</li>
+      </ul>
+      <div class="bento-acts">
+        <a class="bento-go" href="/rent">3대 라인업·요금 보기 →</a>
+        <a class="bento-sublink" href="/rent#used">중고 매매 문의</a>
+      </div>
+    </article>
+
+    <article class="bento-card reveal">
+      <div class="bento-top">
+        <span class="bento-ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6M15 17 11 7H8M11 7h5l2 10"/></svg></span>
+        <span class="bento-badge">4대 플랫폼 운영</span>
+      </div>
+      <h3>배달대행 파트너십 (4대 플랫폼)</h3>
+      <p><b>바로고 B2B</b>, <b>꼬르륵</b>, <b>쿠팡이츠플러스</b>, <b>배민플러스</b> 제휴 운영 및 라이더 주간 미션·복지 지원 혜택을 제공합니다.</p>
+      <div class="partner-badges" aria-label="제휴 배달 플랫폼">
+        <span class="pbadge live">● 쿠팡이츠플러스</span>
+        <span class="pbadge">바로고 B2B</span>
+        <span class="pbadge">꼬르륵</span>
+        <span class="pbadge">배민플러스 · 운영 중</span>
+      </div>
+      <div class="bento-acts">
+        <a class="bento-go" href="/coupang-plus">라이더 모집·미션 →</a>
+        <a class="bento-sublink" href="/store">가맹점 입점 상담</a>
+      </div>
+    </article>
   </div>
-  <div class="routes">
-    <a class="route t-rider reveal" href="/coupang-plus">
-      <span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6M15 17 11 7H8M11 7h5l2 10"/></svg></span>
-      <h3>라이더로 일하고 싶어요</h3>
-      <p>쿠팡플러스 라이더 모집 중. <span class="hl">콜비 + 미션 주 150만원 이상</span> 도전, 복지·정비 지원까지.</p>
-      <span class="go">모집·지원 보기 →</span>
-    </a>
-    <a class="route t-store reveal" href="/store">
-      <span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10.5V20h16v-9.5"/><path d="M2.5 9.5 4.5 4h15l2 5.5a3 3 0 0 1-5.7 1.6 3 3 0 0 1-5.6 0 3 3 0 0 1-5.7-1.6z"/><path d="M9.5 20v-5.5h5V20"/></svg></span>
-      <h3>가게 배달을 맡기고 싶어요</h3>
-      <p>바로고 B2B·꼬르륵으로 <span class="hl">안정적인 배달대행</span>. 가맹점·입점 상담 환영합니다.</p>
-      <span class="go">가맹 문의하기 →</span>
-    </a>
-    <a class="route t-center reveal" href="/center">
-      <span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.5 4.8 17.3 8a2 2 0 0 1-2.8 0l-.5-.5a2 2 0 0 1 0-2.8l3.2-3.2A6 6 0 0 0 9.3 9.4l-6.1 6.1a2.2 2.2 0 0 0 3.1 3.1l6.1-6.1a6 6 0 0 0 8.1-7.7z"/></svg></span>
-      <h3>오토바이 정비·렌트가 필요해요</h3>
-      <p><span class="hl">진바이크·코아바이크</span> 직영 센터. 정비·점검·매입/판매에 렌트·리스, 사고 수리 연계까지.</p>
-      <span class="go">센터 보기 →</span>
-    </a>
+
+  <!-- 4대 배달 파트너사 브랜드 스트립 -->
+  <div class="partner-strip reveal">
+    <div class="partner-strip-head">
+      <h3>함께하는 4대 배달대행 파트너십</h3>
+      <span>라이더 모집 · 가맹점 입점 · 체계적 정산 관리</span>
+    </div>
+    <div class="partner-cards">
+      <a class="pcard-brand pb-barogo" href="/store"><span class="pb-dot" aria-hidden="true"></span>바로고 B2B</a>
+      <a class="pcard-brand pb-ggo" href="/store"><span class="pb-dot" aria-hidden="true"></span>꼬르륵</a>
+      <a class="pcard-brand pb-coupang" href="/coupang-plus"><span class="pb-dot" aria-hidden="true"></span>쿠팡이츠플러스</a>
+      <a class="pcard-brand pb-baemin" href="#contact"><span class="pb-dot" aria-hidden="true"></span>배민플러스</a>
+    </div>
   </div>
+
   <div class="stats reveal">
-    <div class="stat"><b><em>2</em></b><span>공식 협력 플랫폼</span></div>
-    <div class="stat"><b><em>4+</em></b><span>배달 서비스</span></div>
-    <div class="stat"><b><em>2</em></b><span>오토바이센터 직영</span></div>
-    <div class="stat"><b><em>대전</em></b><span>전역 운영</span></div>
+    <div class="stat"><b><em>4대</em></b><span>배달 플랫폼 파트너십</span></div>
+    <div class="stat"><b><em>2개소</em></b><span>대전 직영 오토바이센터</span></div>
+    <div class="stat"><b><em>9,500원~</em></b><span>EV 일 렌트 시작가</span></div>
+    <div class="stat"><b><em>대전</em></b><span>전역 원스톱 지원</span></div>
   </div>
-  <div class="pcard compact reveal"><img src="/assets/infra-compact.webp" alt="배달 플랫폼부터 라이더 인프라까지 — 코아파트너스 사업 연결 다이어그램" loading="lazy" width="760" height="898"></div>
-  <a class="film-teaser reveal" href="/coupang-plus#film">
-    <img src="/assets/promo-video-poster.webp" alt="코아파트너스 홍보영상 미리보기" loading="lazy" width="406" height="720">
-    <span class="veil"></span><span class="play">▶</span>
-    <span class="lab"><b>36초 브랜드 영상 보기</b><small>운행 · 정산 · 복지 · 정비센터 · 유튜브 공개</small></span>
-  </a>
 </div></section>
 
-<!-- Services -->
-<section id="services" class="t-brand"><div class="wrap">
+<!-- Accident 3-Step Summary -->
+<section class="t-brand" style="background:var(--bg)"><div class="wrap">
   <div class="sec-head">
-    <div class="sec-kicker">Services</div>
-    <h2>우리가 하는 일</h2>
-    <p>배달 플랫폼 협력부터 배달대행 운영, 오토바이 정비까지 — 직접 운영합니다.</p>
+    <div class="sec-kicker">Accident &amp; Insurance</div>
+    <h2>사고 대물보험 처리 3단계</h2>
+    <p>갑작스러운 사고에도 당황하지 마세요. 카카오톡·전화 한 번으로 입고부터 출고까지 함께합니다.</p>
   </div>
-  <div class="svc-grid">
-    <a class="svc t-rider reveal" href="/coupang-plus"><div class="top"><span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></span><h3>쿠팡이츠플러스</h3><span class="tag tag-live">● 모집중</span></div><p>쿠팡이츠플러스 공식 협력사. 평일런치·포스트런치·올빼미 미션으로 라이더 추가수익을 지원합니다.</p><span class="go">라이더 모집 보기 →</span></a>
-    <div class="svc t-rider reveal"><div class="top"><span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10.5V20h16v-9.5"/><path d="M2.5 9.5 4.5 4h15l2 5.5a3 3 0 0 1-5.7 1.6 3 3 0 0 1-5.6 0 3 3 0 0 1-5.7-1.6z"/><path d="M9.5 20v-5.5h5V20"/></svg></span><h3>배민플러스</h3><span class="tag tag-soon">운영 중</span></div><p>배민플러스 배달대행 운영 중. 세부 상담은 대표문의(042-672-0901)로 안내합니다.</p></div>
-    <a class="svc t-store reveal" href="/store"><div class="top"><span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="7.5" width="18" height="12" rx="2"/><path d="M9 7.5V5.6A1.6 1.6 0 0 1 10.6 4h2.8A1.6 1.6 0 0 1 15 5.6v1.9M3 12.6h18"/></svg></span><h3>바로고 B2B</h3></div><p>바로고 배달대행 B2B 운영. 상점·가맹점 대상 안정적인 배달 대행 서비스를 제공합니다.</p><span class="go">가맹점 상담 보기 →</span></a>
-    <a class="svc t-store reveal" href="/store"><div class="top"><span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6M15 17 11 7H8M11 7h5l2 10"/></svg></span><h3>꼬르륵 배달대행</h3></div><p>꼬르륵 배달대행 운영. 지역 상권에 밀착한 신속·정확 배달로 매장과 고객을 잇습니다.</p><span class="go">가맹점 상담 보기 →</span></a>
-    <a class="svc t-center reveal" href="/rent"><div class="top"><span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="4.2"/><path d="M11 11l9.5 9.5M17.5 17.5l2-2M14.2 14.2l2-2"/></svg></span><h3>바이크 렌트 · 리스</h3><span class="tag tag-live">일 9,500원~</span></div><p>전기(EV)부터 유상운송용 내연기관까지 — 연령대별 상담 가능. 점검·보험·액세서리 포함, EV는 하루 9,500원부터.</p><span class="go">렌트·리스 안내 →</span></a>
-    <a class="svc feature t-center reveal" href="/center"><div class="top"><span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.5 4.8 17.3 8a2 2 0 0 1-2.8 0l-.5-.5a2 2 0 0 1 0-2.8l3.2-3.2A6 6 0 0 0 9.3 9.4l-6.1 6.1a2.2 2.2 0 0 0 3.1 3.1l6.1-6.1a6 6 0 0 0 8.1-7.7z"/></svg></span><h3>오토바이센터 직접운영</h3><span class="tag tag-live">2개 지점</span></div><p>대전 용전동 <b>진바이크</b>, 자양동 <b>코아바이크</b>를 직접 운영합니다. 정비·점검부터 매입·판매, 라이더 장비 지원까지.</p><span class="go">센터 자세히 보기 →</span></a>
+  <div class="steps3">
+    <div class="st3 reveal"><span class="st3-n">STEP 01</span><h4>사고 접수 (카톡·전화)</h4><p>안전 확보 후 카카오톡(@코아파트너스) 또는 042-672-0901로 현장 상황과 차량 정보를 전달합니다.</p></div>
+    <div class="st3 reveal"><span class="st3-n">STEP 02</span><h4>직영 센터 입고 및 보험사 협의</h4><p>코아바이크 자양센터 · 진바이크 용전센터 입고 후 대물 수리 범위와 보험 처리 절차를 안내·협의합니다.</p></div>
+    <div class="st3 reveal"><span class="st3-n">STEP 03</span><h4>신속 수리 및 출고</h4><p>숙련 정비팀이 신속하게 수리를 마무리하고, 운행 공백이 크면 대차(렌트) 연계까지 함께 지원합니다.</p></div>
+  </div>
+  <div style="text-align:center">
+    <a class="btn btn-kakao" href="https://pf.kakao.com/_lKDxnX/chat" target="_blank" rel="noopener">카카오톡 사고·정비 즉시 문의</a>
   </div>
 </div></section>
 
@@ -322,34 +365,37 @@
 <section id="recruit" class="t-rider"><div class="wrap">
   <div class="recruit reveal">
     <div class="rk"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6M15 17 11 7H8M11 7h5l2 10"/></svg> 지금 라이더 모집 중</div>
-    <h3>쿠팡플러스 라이더,<br>주 <b>150만원 이상</b>에 도전하세요!</h3>
-    <p>콜비 정산 + 미션 보상(주간 최대 <!--mc:total-->28만 2천원<!--/mc:total-->+α) · 여름엔 얼린 생수, 쉬어갈 휴게공간까지</p>
-    <a class="btn btn-primary" href="/coupang-plus"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21a6 6 0 0 0 6-6c0-4-4-5.6-3-9.5C11 7 9 8 9 11c-1-.6-1.5-1.8-1.5-3C6 9.6 6 11.5 6 15a6 6 0 0 0 6 6z"/></svg> 라이더 모집 자세히 보기 →</a>
+    <h3>쿠팡이츠플러스 라이더,<br>주 <b>150만원 이상</b>에 도전하세요!</h3>
+    <p>콜비 정산 + 미션 보상(주간 최대 <!--mc:total-->28만 2천원<!--/mc:total-->+α) · 배민플러스 배달대행 운영 중 · 직영 센터 정비 지원</p>
+    <div class="hero-cta" style="margin-top:22px">
+      <a class="btn btn-primary" href="/coupang-plus"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21a6 6 0 0 0 6-6c0-4-4-5.6-3-9.5C11 7 9 8 9 11c-1-.6-1.5-1.8-1.5-3C6 9.6 6 11.5 6 15a6 6 0 0 0 6 6z"/></svg> 라이더 모집 자세히 보기 →</a>
+      <a class="btn btn-outline-light" href="/coupang-plus#film">36초 브랜드 영상 보기 ▶</a>
+    </div>
   </div>
 </div></section>
 
 <!-- Center -->
 <section id="center" class="t-center"><div class="wrap">
   <div class="sec-head">
-    <div class="sec-kicker">Motorcycle Center</div>
-    <h2>오토바이센터 직접 운영</h2>
-    <p>대전 2개 지점을 직접 운영합니다. 정비·점검, 소모품·타이어, 매입·판매까지.</p>
+    <div class="sec-kicker">Direct Centers</div>
+    <h2>대전 직영 오토바이센터 2개소</h2>
+    <p>코아바이크 자양센터와 진바이크 용전센터를 직접 운영합니다. 정비·사고수리·렌트·중고매매까지 한 곳에서.</p>
   </div>
   <div class="centers">
     <div class="center reveal">
-      <div class="cphoto"><img src="/assets/center-jinbike.webp" alt="진바이크 용전동점 매장 외관" loading="lazy" width="882" height="718"></div>
-<div class="cn"><span class="b"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.5 4.8 17.3 8a2 2 0 0 1-2.8 0l-.5-.5a2 2 0 0 1 0-2.8l3.2-3.2A6 6 0 0 0 9.3 9.4l-6.1 6.1a2.2 2.2 0 0 0 3.1 3.1l6.1-6.1a6 6 0 0 0 8.1-7.7z"/></svg></span><div><h4>진바이크</h4><small>JIN BIKE · 용전동점</small></div></div>
-      <div class="ad"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg> 대전광역시 동구 홍도로 68 (용전동 80-19)</div>
-      <a class="map" href="https://map.naver.com/p/search/대전 동구 홍도로 68 (용전동 80-19)" target="_blank" rel="noopener">네이버 지도에서 보기 →</a>
-    </div>
-    <div class="center reveal">
-      <div class="cphoto"><img src="/assets/center-corebike.webp" alt="코아바이크 자양동점 매장 외관" loading="lazy" width="882" height="648"></div>
-<div class="cn"><span class="b"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.5 4.8 17.3 8a2 2 0 0 1-2.8 0l-.5-.5a2 2 0 0 1 0-2.8l3.2-3.2A6 6 0 0 0 9.3 9.4l-6.1 6.1a2.2 2.2 0 0 0 3.1 3.1l6.1-6.1a6 6 0 0 0 8.1-7.7z"/></svg></span><div><h4>코아바이크</h4><small>CORE BIKE · 자양동점</small></div></div>
+      <div class="cphoto"><img src="/assets/center-corebike.webp" alt="대전 동구 자양동 코아바이크 자양센터 오토바이 정비·렌트 매장 외관" loading="lazy" width="882" height="648"></div>
+      <div class="cn"><span class="b"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.5 4.8 17.3 8a2 2 0 0 1-2.8 0l-.5-.5a2 2 0 0 1 0-2.8l3.2-3.2A6 6 0 0 0 9.3 9.4l-6.1 6.1a2.2 2.2 0 0 0 3.1 3.1l6.1-6.1a6 6 0 0 0 8.1-7.7z"/></svg></span><div><h4>코아바이크 자양센터</h4><small>CORE BIKE · 대전 동구 자양동</small></div></div>
       <div class="ad"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg> 대전광역시 동구 백룡로22번길 3 (자양동)</div>
       <a class="map" href="https://map.naver.com/p/search/대전 동구 백룡로22번길 3" target="_blank" rel="noopener">네이버 지도에서 보기 →</a>
     </div>
+    <div class="center reveal">
+      <div class="cphoto"><img src="/assets/center-jinbike.webp" alt="대전 동구 용전동 진바이크 용전센터 오토바이 정비·사고처리 매장 외관" loading="lazy" width="882" height="718"></div>
+      <div class="cn"><span class="b"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.5 4.8 17.3 8a2 2 0 0 1-2.8 0l-.5-.5a2 2 0 0 1 0-2.8l3.2-3.2A6 6 0 0 0 9.3 9.4l-6.1 6.1a2.2 2.2 0 0 0 3.1 3.1l6.1-6.1a6 6 0 0 0 8.1-7.7z"/></svg></span><div><h4>진바이크 용전센터</h4><small>JIN BIKE · 대전 동구 용전동</small></div></div>
+      <div class="ad"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg> 대전광역시 동구 홍도로 68 (용전동 80-19)</div>
+      <a class="map" href="https://map.naver.com/p/search/대전 동구 홍도로 68 (용전동 80-19)" target="_blank" rel="noopener">네이버 지도에서 보기 →</a>
+    </div>
   </div>
-  <div class="svc-note">정비·점검 · 소모품/타이어 · <b>매입·판매</b> · 라이더 장비(오일·패드) 지원</div>
+  <div class="svc-note">정비·점검 · 사고 대물보험 처리 · <b>렌트·리스·중고 매매</b> · 라이더 장비(오일·패드) 지원</div>
 </div></section>
 
 <!-- Why -->
@@ -459,9 +505,8 @@
 </div></footer>
 
 <div class="callbar"><div class="wrap">
-  <a class="c1" href="tel:0426720901"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 3.5h3l1.5 4-2 1.5a12 12 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.5 5.7 2 2 0 0 1 6.5 3.5z"/></svg> 전화</a>
-  <a class="c3" href="https://pf.kakao.com/_lKDxnX/chat" target="_blank" rel="noopener"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4h-13A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8v4l5-4h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg> 카톡 상담</a>
-  <a class="c2" href="/coupang-plus"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6M15 17 11 7H8M11 7h5l2 10"/></svg> 라이더 지원</a>
+  <a class="c-kakao" href="https://pf.kakao.com/_lKDxnX/chat" target="_blank" rel="noopener"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4h-13A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8v4l5-4h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg> 카카오톡 빠른 상담</a>
+  <a class="c-tel" href="tel:0426720901"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 3.5h3l1.5 4-2 1.5a12 12 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.5 5.7 2 2 0 0 1 6.5 3.5z"/></svg> 전화 상담</a>
 </div></div>
 
 <script>
