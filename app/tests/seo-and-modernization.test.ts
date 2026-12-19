@@ -78,4 +78,19 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
     }
     expect(sitemapSrc).not.toContain("/admin");
   });
+
+  test("5. 8대 공개 HTML에 구식 Higgsfield 표기가 없고 privacy.html 호스팅 수탁자 및 CSP data: 폰트가 현행화되었다", () => {
+    for (const page of PUBLIC_PAGES) {
+      const html = fs.readFileSync(path.join(SITE_DIR, page.file), "utf8");
+      expect(html.toLowerCase()).not.toContain("higgsfield");
+    }
+    const privacyHtml = fs.readFileSync(path.join(SITE_DIR, "privacy.html"), "utf8");
+    expect(privacyHtml).toContain("Cloudflare, Inc.");
+
+    const secHeaders = fs.readFileSync(
+      path.join(APP_DIR, "src", "lib", "security-headers.server.ts"),
+      "utf8",
+    );
+    expect(secHeaders).toContain("font-src 'self' data:");
+  });
 });
