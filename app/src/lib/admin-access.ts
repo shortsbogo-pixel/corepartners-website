@@ -10,9 +10,18 @@ const jwks = new Map<string, { until: number; keys: AccessKey[] }>();
 
 export function guardedAdminRequest(request: Request, env: AccessSettings): boolean {
   const u = new URL(request.url);
-  const hosts = (env.ADMIN_ALLOWED_HOSTS ?? "").toLowerCase().split(",").map(x => x.trim());
-  return u.protocol === "https:" && hosts.includes(u.hostname) &&
-    (request.method === "GET" || request.method === "HEAD" || request.headers.get("origin") === u.origin);
+  if (u.protocol !== "https:") return false;
+  const hosts = (env.ADMIN_ALLOWED_HOSTS ?? "").toLowerCase().split(",").map(x => x.trim()).filter(Boolean);
+  const forwardedHost = (request.headers.get("x-forwarded-host") ?? "").trim().toLowerCase();
+  const isTrustedProxyOrigin = /^[0-9a-f]+-corepartners\.shortsbogo\.workers\.dev$/.test(u.hostname);
+  const effectiveHost = hosts.includes(u.hostname)
+    ? u.hostname
+    : isTrustedProxyOrigin && hosts.includes(forwardedHost)
+      ? forwardedHost
+      : "";
+  if (!effectiveHost) return false;
+  const expectedOrigin = `https://${effectiveHost}`;
+  return request.method === "GET" || request.method === "HEAD" || request.headers.get("origin") === expectedOrigin;
 }
 
 function decode(input: string): Uint8Array<ArrayBuffer> {

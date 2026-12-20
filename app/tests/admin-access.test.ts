@@ -54,3 +54,32 @@ test("workerd-compatible manual redirect mode rejects redirected certs endpoint"
   };
   assert.equal(await adminIdentity(request(signed), altEnv, redirectFetcher, now), null);
 });
+test("trusted production proxy forwards public host and enforces matching browser origin", async () => {
+  const prodEnv = { ...env, ADMIN_ALLOWED_HOSTS: "corepartners.kr,www.corepartners.kr" };
+  const signed = await token();
+  const proxyOrigin = "https://abcd1234-corepartners.shortsbogo.workers.dev/api/promo-upload";
+  assert.equal(
+    await adminIdentity(
+      request(signed, proxyOrigin, {
+        method: "POST",
+        headers: { "x-forwarded-host": "corepartners.kr", origin: "https://corepartners.kr" },
+      }),
+      prodEnv,
+      fetcher,
+      now,
+    ),
+    "owner@example.com",
+  );
+  assert.equal(
+    await adminIdentity(
+      request(signed, proxyOrigin, {
+        method: "POST",
+        headers: { "x-forwarded-host": "corepartners.kr", origin: "https://evil.example.com" },
+      }),
+      prodEnv,
+      fetcher,
+      now,
+    ),
+    null,
+  );
+});

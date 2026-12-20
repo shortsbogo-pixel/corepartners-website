@@ -50,7 +50,12 @@
   "vars": {
     "HF_ENV": "production",
     "APP_SLUG": "corepartners",
-    "ADMIN_ALLOWED_HOSTS": "corepartners.kr,www.corepartners.kr"
+    "ADMIN_ACCESS_TEAM": "https://square-hall-4a72.cloudflareaccess.com",
+    "ADMIN_ACCESS_AUD": "b15e4f689907284ebf72e4faeda1f76ad0fce05af020e8d616a2dac1f980792f",
+    "ADMIN_ACCESS_EMAILS": "shortsbogo@gmail.com",
+    "ADMIN_ALLOWED_HOSTS": "corepartners.kr,www.corepartners.kr",
+    "ADMIN_ACCESS_LINK_ENABLED": "1",
+    "ADMIN_ACCESS_WRITES_ENABLED": "1"
   },
 
   // D1 — env.DB. Owner's own database, created 2026-08-05 in APAC.
