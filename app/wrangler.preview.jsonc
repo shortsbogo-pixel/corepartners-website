@@ -17,7 +17,12 @@
   "vars": {
     "HF_ENV": "preview",
     "APP_SLUG": "corepartners-website-preview",
-    "ADMIN_ALLOWED_HOSTS": "corepartners-website-preview.shortsbogo.workers.dev"
+    "ADMIN_ACCESS_TEAM": "https://square-hall-4a72.cloudflareaccess.com",
+    "ADMIN_ACCESS_AUD": "428853d1f15598b849254e395ae6f3d87e10d72eba2d7f86b11a57a8511a5b15",
+    "ADMIN_ACCESS_EMAILS": "shortsbogo@gmail.com",
+    "ADMIN_ALLOWED_HOSTS": "corepartners-website-preview.shortsbogo.workers.dev",
+    "ADMIN_ACCESS_LINK_ENABLED": "1",
+    "ADMIN_ACCESS_WRITES_ENABLED": "1"
   },
   "d1_databases": [
     {
