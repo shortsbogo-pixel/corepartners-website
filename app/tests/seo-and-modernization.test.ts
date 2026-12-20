@@ -107,14 +107,27 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
     const rentHtml = fs.readFileSync(path.join(SITE_DIR, "rent.html"), "utf8");
     const centerHtml = fs.readFileSync(path.join(SITE_DIR, "center.html"), "utf8");
 
-    for (const img of ["hero-visual-bg.webp", "model-gogoro.webp", "model-pcx.webp", "model-nmax.webp"]) {
+    const heroSlideAssets = [
+      "hero-01-maintenance.webp",
+      "hero-02-reception.webp",
+      "hero-03-consulting.webp",
+      "hero-04-showroom.webp",
+      "hero-05-charging.webp",
+      "hero-06-delivery.webp",
+    ];
+    for (const img of [...heroSlideAssets, "hero-visual-bg.webp", "model-gogoro.webp", "model-pcx.webp", "model-nmax.webp"]) {
       const p = path.join(APP_DIR, "public", "assets", img);
       expect(fs.existsSync(p)).toBe(true);
       const sz = fs.statSync(p).size;
       expect(sz).toBeGreaterThan(1024);
-      expect(sz).toBeLessThanOrEqual(img === "hero-visual-bg.webp" ? 150 * 1024 : 80 * 1024);
+      expect(sz).toBeLessThanOrEqual(img.startsWith("hero-") ? 200 * 1024 : 80 * 1024);
     }
 
+    expect(commonCss).toContain("#080F1E");
+    expect(commonCss).toContain("#162238");
+    expect(commonCss).toContain("#F0C975");
+    expect(commonCss).toContain("#FFF6D6");
+    expect(commonCss).toContain("#00D2FF");
     expect(commonCss).toContain("#0B1528");
     expect(commonCss).toContain("#0F1E36");
     expect(commonCss).toContain("#E5B85C");
@@ -122,6 +135,11 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
     expect(commonCss).toContain("#FEE500");
     expect(commonCss).toContain("--maxw:1200px");
     expect(commonCss).toContain(".hero-stage{");
+    expect(commonCss).toContain("var(--focal-desktop");
+    expect(commonCss).toContain("var(--focal-mobile");
+    expect(commonCss).toContain("clamp(460px,60vw,720px)");
+    expect(commonCss).toContain("clamp(500px,76svh,640px)");
+    expect(commonCss).toContain("cpHeroKenBurns");
     expect(commonCss).toContain(".btn-gold{");
     expect(commonCss).toContain(".btn-metallic{");
     expect(commonCss).toContain("bento-grid");
@@ -133,9 +151,19 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
     expect(commonCss.toLowerCase()).not.toContain("#d1fe17");
     expect(coupangCss.toLowerCase()).not.toContain("#d1fe17");
 
+    for (const slideFile of heroSlideAssets) {
+      expect(homeHtml).toContain(slideFile);
+    }
+    expect((homeHtml.match(/<h1\b/gi) ?? []).length).toBe(1);
+    expect(homeHtml).toContain("HERO_INTERVAL_MS = 3200");
+    expect(homeHtml).toContain('role="tablist"');
+    expect(homeHtml).toContain('href="tel:0426720901"');
+    expect(homeHtml).toContain('href="#services"');
+    expect(homeHtml).toContain("--focal-desktop: 50% 50%; --focal-mobile: 38% 50%;");
+    expect(homeHtml).not.toMatch(/id="hero(?:Home|Stage|Copy)"[^>]*aria-live/i);
     expect(homeHtml).toContain("대전 배달 인프라 · 오토바이 센터");
     expect(homeHtml).toContain("쿠팡이츠플러스 · 배달대행 · 오토바이센터");
-    expect(homeHtml).toContain("hero-visual-bg.webp?v=20261219m3");
+    expect(homeHtml).toContain("hero-visual-bg.webp");
     expect(homeHtml).toContain("hero-stage");
     expect(homeHtml).toContain("btn-metallic");
     expect(homeHtml).toContain("사업 영역 보기");
@@ -167,7 +195,7 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
         expect(html).not.toContain(word);
       }
       if (page.file !== "privacy.html") {
-        expect(html).toContain("site-common.css?v=20261219m3");
+        expect(html).toContain("site-common.css?v=20261221s1");
         expect(html).toContain("정비·사고처리");
         expect(html).toContain("렌트·리스·매매");
         expect(html).toContain("배달대행 파트너십");
