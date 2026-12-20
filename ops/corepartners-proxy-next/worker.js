@@ -1,4 +1,4 @@
-const ORIGIN = "dcbee723-corepartners.shortsbogo.workers.dev";
+const ORIGIN = "0076dc8f-corepartners.shortsbogo.workers.dev";
 
 // Cloudflare version URLs carry an automatic noindex header. Only remove
 // that exact directive for canonical public routes on our public domains.

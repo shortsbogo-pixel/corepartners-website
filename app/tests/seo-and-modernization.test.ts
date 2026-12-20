@@ -123,6 +123,9 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
       expect(sz).toBeLessThanOrEqual(img.startsWith("hero-") ? 200 * 1024 : 80 * 1024);
     }
 
+    expect(commonCss).toContain("button,input,select,textarea{font-family:inherit}");
+    expect(commonCss).toContain("--font-display:'Paperlogy'");
+    expect(commonCss).toContain("--font-body:'Wanted Sans Variable'");
     expect(commonCss).toContain("#080F1E");
     expect(commonCss).toContain("#162238");
     expect(commonCss).toContain("#F0C975");
@@ -194,8 +197,11 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
       for (const word of forbidden) {
         expect(html).not.toContain(word);
       }
+      expect(html).toContain("Paperlogy-dynamic-subset.min.css");
+      expect(html).toContain("wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css");
+      expect(html).not.toContain("wanted-sans@v1.0.1");
       if (page.file !== "privacy.html") {
-        expect(html).toContain("site-common.css?v=20261221s1");
+        expect(html).toContain("site-common.css?v=20261221f1");
         expect(html).toContain("정비·사고처리");
         expect(html).toContain("렌트·리스·매매");
         expect(html).toContain("배달대행 파트너십");

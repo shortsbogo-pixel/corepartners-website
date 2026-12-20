@@ -26,9 +26,10 @@
   --revenue-soft:#EFF6FF; --revenue-line:#60A5FA; --required:#2563EB;
 }
 *{margin:0;padding:0;box-sizing:border-box}
+button,input,select,textarea{font-family:inherit}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 ::selection{background:rgba(37,99,235,.18)}
-body{word-break:keep-all;overflow-wrap:break-word;font-family:'Pretendard Variable',Pretendard,system-ui,-apple-system,sans-serif;font-size:16px;background:var(--bg);color:var(--body);line-height:1.65;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;padding-bottom:84px;overflow-x:hidden}
+body{word-break:keep-all;overflow-wrap:break-word;font-family:var(--font-body);font-size:16px;background:var(--bg);color:var(--body);line-height:1.65;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;padding-bottom:84px;overflow-x:hidden}
 .wrap{max-width:var(--maxw);margin:0 auto;padding:0 20px}
 a{color:inherit;text-decoration:none}
 .tnum{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
@@ -96,18 +97,18 @@ a{color:inherit;text-decoration:none}
 
 .hero-stage-veil{position:absolute;inset:0;pointer-events:none;z-index:2;background:linear-gradient(180deg,rgba(8,15,30,.30) 0%,rgba(8,15,30,.08) 24%,rgba(8,15,30,.12) 48%,rgba(8,15,30,.76) 75%,rgba(8,15,30,.94) 100%)}
 
-.hero-overlay-ui{position:relative;z-index:3;height:100%;max-width:1040px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-top:28px;padding-bottom:clamp(22px,3.2vw,38px);text-align:center}
-.hero-copy{width:100%;max-width:960px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;margin-bottom:10px;word-break:keep-all}
+.hero-overlay-ui{position:relative;z-index:3;height:100%;max-width:1120px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-top:28px;padding-bottom:clamp(22px,3.2vw,38px);text-align:center}
+.hero-copy{width:100%;max-width:1040px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;margin-bottom:10px;word-break:keep-all}
 .hero-copy-line{opacity:0;transform:translateY(12px);transition:none;will-change:opacity,transform}
 .hero-copy.is-active .hero-copy-line{opacity:1;transform:translateY(0);transition:opacity .65s cubic-bezier(.22,1,.36,1),transform .65s cubic-bezier(.22,1,.36,1)}
 .hero-copy.is-active .hero-badge.hero-copy-line{transition-delay:0ms}
 .hero-copy.is-active .hero-headline.hero-copy-line{transition-delay:70ms}
 .hero-copy.is-active .hero-subcopy.hero-copy-line{transition-delay:140ms}
 
-.hero-badge{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#EAF8FF;background:rgba(22,34,56,.88);border:1px solid rgba(0,210,255,.45);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:6px 14px;border-radius:var(--r-pill);box-shadow:0 6px 18px rgba(4,9,20,.42)}
+.hero-badge{display:inline-flex;align-items:center;gap:8px;font-family:var(--font-display);font-size:12px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:#EAF8FF;background:rgba(22,34,56,.88);border:1px solid rgba(0,210,255,.45);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:6px 14px;border-radius:var(--r-pill);box-shadow:0 6px 18px rgba(4,9,20,.42)}
 .hero-badge .dot{width:7px;height:7px;border-radius:50%;background:#00D2FF;box-shadow:0 0 10px rgba(0,210,255,.9);animation:cpCyanPulse 2.4s ease-in-out infinite}
-.hero.hero-home h1.hero-headline{margin-top:12px;font-size:clamp(24px,3.15vw,42px);line-height:1.22;letter-spacing:-.025em;color:#FFFFFF;font-weight:850;word-break:keep-all;text-shadow:0 4px 24px rgba(4,9,20,.72)}
-.hero-subcopy{margin:10px auto 0;color:#E2E8F0;font-size:clamp(14.5px,1.45vw,17px);font-weight:500;max-width:52ch;line-height:1.58;word-break:keep-all;text-shadow:0 2px 14px rgba(4,9,20,.68)}
+.hero.hero-home h1.hero-headline{margin-top:12px;font-size:clamp(24px,3.05vw,41px);line-height:1.24;letter-spacing:-.02em;color:#FFFFFF;font-weight:700;word-break:keep-all;text-shadow:0 4px 24px rgba(4,9,20,.72)}
+.hero-subcopy{margin:10px auto 0;color:#E2E8F0;font-size:clamp(14.5px,1.45vw,17px);font-weight:500;max-width:52ch;line-height:1.58;letter-spacing:-.01em;word-break:keep-all;text-shadow:0 2px 14px rgba(4,9,20,.68)}
 
 .hero-controls-dock{width:100%;display:flex;flex-direction:column;align-items:center;flex-shrink:0}
 .hero-indicators{display:inline-flex;align-items:center;justify-content:center;gap:2px;margin-bottom:8px}
@@ -153,7 +154,7 @@ a{color:inherit;text-decoration:none}
 .hero-overlay-ui{padding-top:16px;padding-bottom:18px;padding-left:16px;padding-right:16px}
 .hero-copy{margin-bottom:6px;max-width:440px}
 .hero-badge{font-size:11px;padding:5px 11px;letter-spacing:.1em}
-.hero.hero-home h1.hero-headline{margin-top:8px;font-size:clamp(20px,5.4vw,26px);line-height:1.26}
+.hero.hero-home h1.hero-headline{margin-top:8px;font-size:clamp(19.5px,5.2vw,25px);line-height:1.28}
 .hero-subcopy{margin-top:6px;font-size:clamp(13px,3.5vw,14.5px);line-height:1.48;max-width:34ch}
 .hero-indicators{margin-bottom:6px;gap:2px}
 .hero-ind{min-width:36px;height:38px;min-height:38px;padding:0 5px}
@@ -673,17 +674,22 @@ section[id]{scroll-margin-top:74px}
 /* 상단바 넘침 방지 — 좁은 화면에서 메뉴 버튼이 잘리던 문제 */
 @media(max-width:720px){
   .topbar .wrap{padding:0 12px;gap:6px}
-  .topbar .logo{min-width:0;flex:1 1 auto;overflow:hidden}
+  .topbar .logo{min-width:0;flex:1 1 auto;overflow:hidden;gap:8px}
   .topbar .logo .mark{width:40px;height:40px;flex:none}
-  .topbar .logo .nm{font-size:13.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .topbar .logo .nm{font-size:13px;letter-spacing:-.02em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .topbar .logo .nm small{font-size:10px;overflow:hidden;text-overflow:ellipsis}
   .topbar .gnb{flex:none;gap:8px}
   .topbar .gnb .cta{font-size:12.5px;padding:8px 12px;white-space:nowrap}
   .topbar .menu-toggle{margin-left:4px}
 }
-@media(max-width:360px){
-  .topbar .logo .nm{font-size:12px}
-  .topbar .gnb .cta{font-size:12px;padding:8px 10px}
+@media(max-width:420px){
+  .topbar .wrap{padding:0 10px;gap:5px}
+  .topbar .logo{gap:7px}
+  .topbar .logo .mark{width:36px;height:36px}
+  .topbar .logo .nm{font-size:11.5px;letter-spacing:-.025em}
+  .topbar .gnb{gap:5px}
+  .topbar .gnb .cta{font-size:11.5px;padding:7px 10px;letter-spacing:-.02em}
+  .topbar .menu-toggle{width:34px;height:34px;margin-left:2px}
 }
 svg.i{width:1em;height:1em;flex:none;vertical-align:-.125em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
@@ -697,12 +703,15 @@ svg.i{width:1em;height:1em;flex:none;vertical-align:-.125em;fill:none;stroke:cur
 .rtdot svg.i{color:var(--navy-deep)}
 .ck svg.i{stroke-width:2.4}
 
-/* --- type roles: display(Wanted Sans) / body(Pretendard) --- */
-:root{--font-body:'Pretendard Variable',Pretendard,system-ui,-apple-system,sans-serif;
---font-display:'Wanted Sans Variable','Wanted Sans',var(--font-body)}
-h1,h2,h3,h4,.logo .nm,.tnum,.cw-h b{font-family:var(--font-display)}
-h1,h2,h3{letter-spacing:-.035em}
-.tnum{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+/* --- type roles: display(Paperlogy) / body & numeric(Wanted Sans Variable v1.0.3) --- */
+:root{--font-body:'Wanted Sans Variable','Wanted Sans','Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+--font-display:'Paperlogy','Wanted Sans Variable','Wanted Sans',var(--font-body);
+--font-num:'Wanted Sans Variable','Wanted Sans',var(--font-body)}
+h1,h2,h3,h4,.logo .nm,footer .fl,.eyebrow,.sec-kicker,.compare-banner .cb-k,.btn-gold,.btn-metallic,.gnb .cta,.callbar a,.cw-h b{font-family:var(--font-display)}
+h1,h2,h3,h4{font-weight:700;letter-spacing:-.02em}
+.logo .nm,.btn-gold,.btn-metallic,.gnb .cta,.callbar a,.cw-h b{font-weight:700;letter-spacing:-.015em}
+.eyebrow,.sec-kicker,.compare-banner .cb-k{font-weight:600}
+.tnum,.stat b{font-family:var(--font-num);font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
 
 /* E-3c·E-3d: 강제 색상 모드 — 배경·그림자가 제거되는 환경에서 경계와 포커스 복원. 순서 의존을 없애기 위해 파일 끝에 배치 */
 @media (forced-colors:active){
