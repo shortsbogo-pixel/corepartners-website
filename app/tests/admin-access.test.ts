@@ -45,3 +45,12 @@ test("authenticated posts are limited to the intended host and same origin", asy
   assert.equal(await adminIdentity(request(signed,home + "/api/promo-upload",{method:"POST"}),env,fetcher,now),null);
   assert.equal(await adminIdentity(request(signed,home + "/api/promo-upload",{method:"POST",headers:{origin:home}}),env,fetcher,now),"owner@example.com");
 });
+test("workerd-compatible manual redirect mode rejects redirected certs endpoint", async () => {
+  const altEnv = { ...env, ADMIN_ACCESS_TEAM: "https://workerd-team.cloudflareaccess.com" };
+  const signed = await token({ iss: altEnv.ADMIN_ACCESS_TEAM });
+  const redirectFetcher: typeof fetch = async (_input, init) => {
+    assert.equal(init?.redirect, "manual");
+    return new Response(null, { status: 302, headers: { Location: "https://evil.example.com" } });
+  };
+  assert.equal(await adminIdentity(request(signed), altEnv, redirectFetcher, now), null);
+});

@@ -17,15 +17,18 @@ export function guardedAdminRequest(request: Request, env: AccessSettings): bool
 
 function decode(input: string): Uint8Array<ArrayBuffer> {
   if (!/^[A-Za-z0-9_-]+$/.test(input)) throw new Error("Invalid encoding");
-  return Uint8Array.from(atob(input.replaceAll("-", "+").replaceAll("_", "/")), c => c.charCodeAt(0));
+  const b64 = input.replaceAll("-", "+").replaceAll("_", "/");
+  const padded = b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), "=");
+  return Uint8Array.from(atob(padded), c => c.charCodeAt(0));
 }
 
 async function accessKeys(issuer: string, now: number, fetcher: typeof fetch, refresh = false) {
   const cached = jwks.get(issuer);
   if (!refresh && cached && cached.until > now) return cached.keys;
   // Only use the preconfigured Cloudflare team, never an issuer supplied by a request.
-  const res = await fetcher(issuer + "/cdn-cgi/access/certs", { redirect: "error", signal: AbortSignal.timeout(3_000) });
-  if (!res.ok) throw new Error("Key service unavailable");
+  // Use redirect: "manual" + strict 200 check because workerd fetch rejects redirect: "error" with TypeError.
+  const res = await fetcher(issuer + "/cdn-cgi/access/certs", { redirect: "manual", signal: AbortSignal.timeout(3_000) });
+  if (res.status !== 200) throw new Error("Key service unavailable");
   const value = await res.json() as { keys?: AccessKey[] };
   if (!Array.isArray(value.keys)) throw new Error("No signing keys");
   jwks.set(issuer, { keys: value.keys, until: now + 5 * 60_000 });
