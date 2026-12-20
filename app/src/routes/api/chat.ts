@@ -12,8 +12,7 @@ import {
   stripChatMarkdown,
 } from "../../lib/chatbot.server";
 import { missionKnowledgeKo } from "../../lib/mission-config";
-import { loadMissionConfig } from "../../lib/mission-config.server";
-import type { PromoMeta } from "../../lib/promo-meta";
+import { loadCurrentPublicMissions } from "../../lib/public-missions.server";
 
 type Msg = ChatTurnMessage;
 
@@ -67,19 +66,6 @@ async function dailyCapped(): Promise<boolean> {
     return !!row && Number(row.c) >= DAILY_MAX;
   } catch {
     return false;
-  }
-}
-
-async function loadPromoMeta(): Promise<Partial<PromoMeta> | null> {
-  const storage = bindings().STORAGE;
-  if (!storage) return null;
-  try {
-    const obj = await storage.get("promo-meta");
-    if (!obj) return null;
-    const parsed = JSON.parse(await obj.text()) as unknown;
-    return parsed && typeof parsed === "object" ? (parsed as Partial<PromoMeta>) : null;
-  } catch {
-    return null;
   }
 }
 
@@ -194,13 +180,15 @@ export const Route = createFileRoute("/api/chat")({
         await log(session, "user", topic, 0, userMsg);
         await purgeOldLogs();
 
-        // 미션 조건과 주간 배너 적용 기간(promo-meta)을 병렬 조회해 페이지·챗봇 정보를 일치시킨다.
-        const [{ config: missionConfig }, promoMeta] = await Promise.all([
-          loadMissionConfig(),
-          loadPromoMeta(),
-        ]);
+        // 관리자 확인 게시본(promo-publication/current 또는 검증된 저장 쌍, 자정 넘김 올빼미 유예 포함)만 확정 미션으로 안내한다.
+        const current = await loadCurrentPublicMissions(new Date(), { includeOvernight: true });
+        const missionKnowledge =
+          current.kind === "verified"
+            ? `- 현재 적용 기간: ${current.meta.period} (관리자 확인)\n${missionKnowledgeKo(current.config)}`
+            : "- 현재 적용 중인 관리자 확인 미션 조건을 확인하지 못했습니다. 현재 공지 또는 대표번호로 안내하고 금액은 추정하지 마세요.";
+        const promoMeta = current.kind === "pending" ? null : current.meta;
         const systemBlocks = buildChatSystemBlocks({
-          missionKnowledge: missionKnowledgeKo(missionConfig),
+          missionKnowledge,
           promoMeta,
           pagePath,
         });

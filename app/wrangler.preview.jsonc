@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Isolated PC preview deploy config — strictly separated from production
+  // `corepartners`, `corepartners-proxy`, `corepartners-db`, and `corepartners-assets`.
+  "name": "corepartners-website-preview",
+  "main": "dist/server/server.js",
+  "compatibility_date": "2025-05-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "workers_dev": true,
+  "preview_urls": true,
+  "assets": {
+    "directory": "./dist/client",
+    "binding": "ASSETS",
+    "not_found_handling": "none"
+  },
+  "vars": {
+    "HF_ENV": "preview",
+    "APP_SLUG": "corepartners-website-preview",
+    "ADMIN_ALLOWED_HOSTS": "corepartners-website-preview.shortsbogo.workers.dev"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "corepartners-website-preview-db",
+      "database_id": "3c478418-bfee-4661-af76-7f1429471dc6"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "STORAGE",
+      "bucket_name": "corepartners-website-preview-assets"
+    }
+  ]
+}

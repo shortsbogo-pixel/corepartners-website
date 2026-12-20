@@ -10,9 +10,10 @@ export const MISSION_CONFIG_SCHEMA = 1;
 export type Basis = "daily" | "sum"; // daily = 요일마다 개별 집계·지급, sum = 요일 묶음 합산
 
 export type TimedGroup = {
+  basis?: Basis; // 행별 설정. 과거 저장값은 상위 미션 basis 상속
   days: number[]; // 0=일 … 6=토 (JS getDay 순서)
   from: string; // "HH:MM"
-  to: string; // "HH:MM" (자정 넘김 없음)
+  to: string; // "HH:MM"; 올빼미에서 from보다 이르면 익일 종료
   count: number; // 목표 건수
   pay: number; // 보상(원)
 };
@@ -32,7 +33,7 @@ export type MissionConfig = {
   postlunch: TimedMission;
   dinner: TimedMission;
   owl: TimedMission;
-  weekly: { tiers: WeeklyTier[] };
+  weekly: { enabled?: boolean; tiers: WeeklyTier[] };
   perks: { friend: number; welcomeCount: number; welcomePay: number; gearCount: number };
   rules: { cancelRateMax: number; duplicate: boolean };
 };
@@ -103,6 +104,14 @@ export const DEFAULT_MISSION_CONFIG: MissionConfig = {
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const DAY_NAMES = ["일", "월", "화", "수", "목", "금", "토"];
 
+export function isOvernight(g: Pick<TimedGroup, "from" | "to">): boolean {
+  return toMin(g.to) < toMin(g.from);
+}
+
+export function groupTime(g: Pick<TimedGroup, "from" | "to">): string {
+  return `${g.from}~${isOvernight(g) ? "익일 " : ""}${g.to}`;
+}
+
 function toMin(t: string): number {
   const m = TIME_RE.exec(t);
   return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
@@ -171,14 +180,17 @@ export function validateMissionConfig(raw: unknown): ValidateResult {
       const to = String(g.to ?? "").trim();
       if (!TIME_RE.test(from) || !TIME_RE.test(to))
         errors.push(`${where}: 시간은 00:00~23:59 형식이어야 합니다.`);
-      else if (toMin(to) <= toMin(from))
+      else if (toMin(to) === toMin(from) || (key !== "owl" && toMin(to) < toMin(from)))
         errors.push(`${where}: 종료 시각이 시작 시각보다 늦어야 합니다.`);
       const count = int(g.count);
       const pay = int(g.pay);
       if (!isInt(count, 1, 999)) errors.push(`${where}: 건수는 1~999 사이 정수여야 합니다.`);
       if (!isInt(pay, 0, 1_000_000))
         errors.push(`${where}: 금액은 0~1,000,000원 사이 정수여야 합니다.`);
-      groups.push({ days, from, to, count, pay });
+      if (g.basis !== undefined && g.basis !== "daily" && g.basis !== "sum")
+        errors.push(`${where}: 지급 방식은 데일리 또는 기간합산이어야 합니다.`);
+      const rowBasis: Basis = g.basis === "daily" || g.basis === "sum" ? g.basis : basis;
+      groups.push({ days, from, to, count, pay, basis: rowBasis });
     });
     timed[key] = { enabled, basis, groups, note };
   }
@@ -186,7 +198,8 @@ export function validateMissionConfig(raw: unknown): ValidateResult {
   const w = (r.weekly && typeof r.weekly === "object" ? r.weekly : {}) as Record<string, unknown>;
   const tiersRaw = Array.isArray(w.tiers) ? w.tiers : [];
   const tiers: WeeklyTier[] = [];
-  if (tiersRaw.length === 0) errors.push("주간 누적 미션: 단계가 최소 1개 필요합니다.");
+  const weeklyEnabled = w.enabled !== false;
+  if (weeklyEnabled && tiersRaw.length === 0) errors.push("주간 누적 미션: 단계가 최소 1개 필요합니다.");
   if (tiersRaw.length > 10) errors.push("주간 누적 미션: 단계는 최대 10개까지입니다.");
   tiersRaw.slice(0, 10).forEach((tRaw, i) => {
     const t = (tRaw && typeof tRaw === "object" ? tRaw : {}) as Record<string, unknown>;
@@ -227,21 +240,29 @@ export function validateMissionConfig(raw: unknown): ValidateResult {
   if (errors.length) return { ok: false, errors };
   return {
     ok: true,
-    config: { schema: MISSION_CONFIG_SCHEMA, ...timed, weekly: { tiers }, perks, rules },
+    config: { schema: MISSION_CONFIG_SCHEMA, ...timed, weekly: { enabled: weeklyEnabled, tiers }, perks, rules },
   };
 }
 
 // ───────────────────────── 계산·표기 ─────────────────────────
 
+/** 이전 데이터의 미션 단위 방식은 각 행의 기본값으로만 사용한다. */
+export function groupBasis(m: TimedMission, g: TimedGroup): Basis {
+  return g.basis ?? m.basis;
+}
+
+function basisMode(m: TimedMission): Basis | "mixed" {
+  const modes = new Set(m.groups.map((g) => groupBasis(m, g)));
+  return modes.size > 1 ? "mixed" : (modes.values().next().value ?? m.basis);
+}
+
 export function missionMax(m: TimedMission): number {
   if (!m.enabled) return 0;
-  return m.basis === "daily"
-    ? m.groups.reduce((a, g) => a + g.pay * g.days.length, 0)
-    : m.groups.reduce((a, g) => a + g.pay, 0);
+  return m.groups.reduce((a, g) => a + g.pay * (groupBasis(m, g) === "daily" ? g.days.length : 1), 0);
 }
 
 export function weeklyMax(c: MissionConfig): number {
-  return c.weekly.tiers.length ? c.weekly.tiers[c.weekly.tiers.length - 1].total : 0;
+  return c.weekly.enabled !== false && c.weekly.tiers.length ? c.weekly.tiers[c.weekly.tiers.length - 1].total : 0;
 }
 
 export function totalMax(c: MissionConfig): number {
@@ -304,7 +325,7 @@ export function headerTime(c: MissionConfig, k: TimedKey): string {
 export function timeSummary(m: TimedMission): string {
   const byRange = new Map<string, number[]>();
   for (const g of m.groups) {
-    const k = `${g.from}~${g.to}`;
+    const k = groupTime(g);
     byRange.set(k, [...(byRange.get(k) ?? []), ...g.days]);
   }
   return [...byRange.entries()].map(([range, days]) => `${dayLabel(days)} ${range}`).join(" · ");
@@ -324,10 +345,10 @@ function rowsHtml(m: TimedMission): string {
   const out: string[] = [];
   const multi = m.groups.length > 1;
   for (const g of m.groups) {
-    if (m.basis === "daily") {
+    if (groupBasis(m, g) === "daily") {
       if (multi) {
         out.push(
-          `<div class="grp-label">${esc(dayList(g.days, " · "))} <small style="font-weight:600;color:var(--navy-2)">${esc(g.from)}~${esc(g.to)}</small></div>`,
+          `<div class="grp-label">${esc(dayList(g.days, " · "))} <small style="font-weight:600;color:var(--navy-2)">${esc(groupTime(g))}</small></div>`,
         );
         out.push(
           `<div class="row"><span class="cond">각각 <b>${g.count}건</b> 이상 완료</span><span class="amt tnum">${won(g.pay)}</span></div>`,
@@ -343,8 +364,9 @@ function rowsHtml(m: TimedMission): string {
       );
     }
   }
+  const mode = basisMode(m);
   out.push(
-    `<div class="grp-label">${m.basis === "daily" ? "매일 개별 집계 · 지급" : "요일 묶음별 해당 시간 합산"}</div>`,
+    `<div class="grp-label">${mode === "mixed" ? "행별 데일리 · 기간합산 지급" : mode === "daily" ? "매일 개별 집계 · 지급" : "요일 묶음별 해당 시간 합산"}</div>`,
   );
   if (m.note) out.push(`<div class="grp-label">${esc(m.note)}</div>`);
   return out.join("\n        ");
@@ -372,16 +394,16 @@ export function boardRows(c: MissionConfig): BoardRow[] {
     if (!m.enabled) continue;
     for (const g of m.groups) {
       const pay =
-        m.basis === "sum"
+        groupBasis(m, g) === "sum"
           ? `합산 ${g.count}건 ${g.pay.toLocaleString("en-US")}`
           : `${m.groups.length > 1 ? "각각" : "매일"} ${g.count}건 ${g.pay.toLocaleString("en-US")}`;
       rows.push({
         name: MISSION_TITLES[k].board,
         days: g.days,
         from: h(g.from),
-        to: h(g.to),
+        to: h(g.to) + (isOvernight(g) ? 24 : 0),
         d: dayList(g.days),
-        tm: `${g.from}~${g.to}`,
+        tm: groupTime(g),
         pay,
       });
     }
@@ -392,7 +414,7 @@ export function boardRows(c: MissionConfig): BoardRow[] {
 /** HTML 마커 이름 → 채워 넣을 내용 */
 export function renderMissionBlocks(c: MissionConfig): Record<string, string> {
   const total = totalMax(c);
-  const tiers = c.weekly.tiers;
+  const tiers = c.weekly.enabled === false ? [] : c.weekly.tiers;
   const first = tiers[0];
   const last = tiers[tiers.length - 1];
   const n = tiers.length;
@@ -410,13 +432,13 @@ export function renderMissionBlocks(c: MissionConfig): Record<string, string> {
         `<div class="sumr"><span>${MISSION_TITLES[k].sum} (${esc(headerTime(c, k))})</span><b class="tnum">최대 ${man(missionMax(c[k]))}</b></div>`,
     )
     .concat(
-      `<div class="sumr"><span>주간 누적 미션 (수~화 완료 건수)</span><b class="tnum">최대 ${man(weeklyMax(c))}</b></div>`,
+      ...(tiers.length ? [`<div class="sumr"><span>주간 누적 미션 (수~화 완료 건수)</span><b class="tnum">최대 ${man(weeklyMax(c))}</b></div>`] : []),
       `<div class="sumr" style="background:var(--gold-soft)"><span><b>주간 미션 합계</b> <small style="color:var(--mut)">+α: 게릴라 · 웰컴 · 친구추천 · 정비지원 미션</small></span><b class="tnum" style="color:var(--gold-2)">최대 ${man(total)} +α</b></div>`,
     )
     .join("\n      ");
 
   const chips = [
-    `<span class="msb-chip">주간 누적 ${first.count} → ${last.count}건 <b>최대 ${man(last.total)}</b></span>`,
+    tiers.length ? `<span class="msb-chip">주간 누적 ${first.count} → ${last.count}건 <b>최대 ${man(last.total)}</b></span>` : "",
     `<span class="msb-chip">친구추천 <b>${man(c.perks.friend)}</b></span>`,
     `<span class="msb-chip">웰컴 · 등록 후 첫 주 ${c.perks.welcomeCount}건 <b>${man(c.perks.welcomePay)}</b></span>`,
     `<span class="msb-chip">오일 · 패드 · ${c.perks.gearCount}건 이상 <b>무상 지원</b></span>`,
@@ -448,8 +470,8 @@ export function renderMissionBlocks(c: MissionConfig): Record<string, string> {
     welcome: `신입기사 등록 후 첫 주 ${c.perks.welcomeCount}건 이상 달성 시 <b>${man(c.perks.welcomePay)}</b> 지급`,
     gear: `${c.perks.gearCount}건 이상 완료 시 오일·패드 <b>무상지원</b>`,
     tiers: tierHtml,
-    "jackpot-h": `${last.count}건 달성 시<br>주간 총 <b class="tnum">${man(last.total)}</b> 지급!`,
-    "jackpot-p": `${c.perks.gearCount}건 이상 오일·패드 무상교환 · ${first.count}건~${last.count}건 구간별 순차 달성 시 누적 지급`,
+    "jackpot-h": last ? `${last.count}건 달성 시<br>주간 총 <b class="tnum">${man(last.total)}</b> 지급!` : "",
+    "jackpot-p": first && last ? `${c.perks.gearCount}건 이상 오일·패드 무상교환 · ${first.count}건~${last.count}건 구간별 순차 달성 시 누적 지급` : "",
     sumlist: sumRows,
     chips,
     "faq-step5": `${lunchStep}신입 기사는 <b>웰컴 미션(등록 후 첫 주 ${c.perks.welcomeCount}건 달성 시 ${man(c.perks.welcomePay)})</b>이 있고, ${c.perks.gearCount}건 이상 완료 시 <b>오일·패드 무상지원</b>도 받을 수 있습니다.`,
@@ -486,7 +508,8 @@ export function applyMissionConfig(html: string, c: MissionConfig): string {
       name in blocks ? `<!--mc:${name}-->${blocks[name]}<!--/mc:${name}-->` : whole,
     )
     .replace(JS_MARK_RE, `/*mc:timetable*/${board}/*/mc:timetable*/`)
-    .replace(HIDE_RE, (_w, k: TimedKey) => `data-mc-card="${k}"${cardHidden(c, k)}`);
+    .replace(HIDE_RE, (_w, k: TimedKey) => `data-mc-card="${k}"${cardHidden(c, k)}`)
+    .replace(/data-mc-weekly(?: hidden)?(?=[ >])/g, `data-mc-weekly${c.weekly.enabled === false ? " hidden" : ""}`);
 }
 
 // ───────────────────────── 텍스트(챗봇 · llms.txt) ─────────────────────────
@@ -499,19 +522,20 @@ export function missionKnowledgeKo(c: MissionConfig): string {
     if (!m.enabled) continue;
     const gs = m.groups
       .map((g) =>
-        m.basis === "sum"
-          ? `${dayList(g.days)} 합산 ${g.count}건 ${won(g.pay)}`
-          : `${dayList(g.days)} ${g.from}~${g.to} ${m.groups.length > 1 ? "각각" : "매일"} ${g.count}건 ${won(g.pay)}`,
+        groupBasis(m, g) === "sum"
+          ? `${dayList(g.days)} 합산 ${g.count}건 ${won(g.pay)} (${groupTime(g)})`
+          : `${dayList(g.days)} ${groupTime(g)} ${m.groups.length > 1 ? "각각" : "매일"} ${g.count}건 ${won(g.pay)}`,
       )
       .join(" / ");
+    const mode = basisMode(m);
     parts.push(
-      `${MISSION_TITLES[k].board}(${headerTime(c, k)}, ${gs}, ${m.basis === "daily" ? "매일 개별 지급" : "요일 묶음별 합산"}, 최대 ${man(missionMax(m))}${m.note ? `, ${m.note}` : ""})`,
+      `${MISSION_TITLES[k].board}(${headerTime(c, k)}, ${gs}, ${mode === "mixed" ? "행별 데일리·기간합산" : mode === "daily" ? "매일 개별 지급" : "요일 묶음별 합산"}, 최대 ${man(missionMax(m))}${m.note ? `, ${m.note}` : ""})`,
     );
   }
-  const tiers = c.weekly.tiers.map((t) => `${t.count}건 ${man(t.total)}`).join(" → ");
+  const tiers = c.weekly.enabled === false ? "" : c.weekly.tiers.map((t) => `${t.count}건 ${man(t.total)}`).join(" → ");
   return [
     `- 미션 보상 주간 최대 ${man(totalMax(c))} +α. 콜비+미션 합산으로 주 150만원 이상 도전 가능(성실 수행 기준, 보장 금액 아님, 건수·시간대에 따라 다름)`,
-    `- 미션 종류: ${parts.join(", ")}, 주간 누적(수~화 완료 건수, 단계별 누적 보상: ${tiers})`,
+    `- 미션 종류: ${parts.join(", ")}${tiers ? `, 주간 누적(수~화 완료 건수, 단계별 누적 보상: ${tiers})` : ", 주간 누적 미션 미운영"}`,
     `- 추가 혜택: 친구추천 ${man(c.perks.friend)}, 웰컴(신규 등록 첫 주 ${c.perks.welcomeCount}건 달성 시 ${man(c.perks.welcomePay)}), 장비지원(${c.perks.gearCount}건 이상 오일·패드 무상), 거절·취소율 ${c.rules.cancelRateMax}% 이하 조건${c.rules.duplicate ? ", 미션 간 중복지급" : ""}, 비정기 게릴라 미션은 앱 공지`,
   ].join("\n");
 }
@@ -530,14 +554,15 @@ export function missionSummaryEn(c: MissionConfig): string {
   for (const k of TIMED_KEYS) {
     const m = c[k];
     if (!m.enabled) continue;
-    lines.push(`${names[k]} (${m.basis === "daily" ? "paid per day" : "combined per day group"}):`);
+    const mode = basisMode(m);
+    lines.push(`${names[k]} (${mode === "mixed" ? "mixed: see payment basis per row" : mode === "daily" ? "paid per day" : "combined per day group"}):`);
     for (const g of m.groups) {
       lines.push(
-        `- ${g.days.map((d) => EN_DAYS[d]).join("/")} ${g.from}-${g.to}, ${g.count} completed deliveries, KRW ${g.pay.toLocaleString("en-US")}`,
+        `- ${g.days.map((d) => EN_DAYS[d]).join("/")} ${g.from}-${g.to}${isOvernight(g) ? " (next day)" : ""}, ${g.count} completed deliveries, KRW ${g.pay.toLocaleString("en-US")}${mode === "mixed" ? (groupBasis(m, g) === "daily" ? " (per day)" : " (combined once per group)") : ""}`,
       );
     }
   }
-  lines.push(
+  if (c.weekly.enabled !== false) lines.push(
     `Weekly cumulative mission (Wed-Tue): ${c.weekly.tiers.map((t) => `${t.count} deliveries KRW ${t.total.toLocaleString("en-US")}`).join(", ")} (cumulative)`,
   );
   lines.push(
@@ -545,3 +570,4 @@ export function missionSummaryEn(c: MissionConfig): string {
   );
   return lines.join("\n");
 }
+

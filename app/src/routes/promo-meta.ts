@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { readPromoPublication } from "../lib/promo-publication.server";
 import { bindings } from "../lib/bindings.server";
 
 // Current promo metadata (label / period / updated / end) saved by the admin
@@ -11,6 +12,8 @@ export const Route = createFileRoute("/promo-meta")({
         const storage = bindings().STORAGE;
         if (storage) {
           try {
+            const current = await readPromoPublication();
+            if (current) return Response.json(current.meta, { headers: { "Cache-Control": "no-cache, must-revalidate" } });
             const obj = await storage.get("promo-meta");
             if (obj) {
               return new Response(await obj.text(), {

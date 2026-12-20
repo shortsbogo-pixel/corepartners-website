@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { requireAdmin } from "../lib/admin-access.server";
 import { bindings } from "../lib/bindings.server";
+import { readPromoPublication } from "../lib/promo-publication.server";
 import { loadMissionConfig } from "../lib/mission-config.server";
 
 function esc(v: unknown): string {
@@ -30,15 +32,16 @@ export const Route = createFileRoute("/admin")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const url = new URL(request.url);
-        const key = url.searchParams.get("key") ?? "";
-        const env = bindings() as unknown as { ADMIN_KEY?: string };
-        if (!env.ADMIN_KEY || key !== env.ADMIN_KEY) return new Response("Unauthorized", { status: 401 });
+        const denied = await requireAdmin(request, true);
+        if (denied) return denied;
         const db = bindings().DB;
         const form = await request.formData();
         const id = String(form.get("id") ?? "");
         const action = String(form.get("action") ?? "");
-        const back = String(form.get("back") ?? `/admin?key=${encodeURIComponent(key)}`);
+        let back = new URL("/admin", request.url);
+        try { back = new URL(String(form.get("back") || "/admin"), request.url); } catch { /* keep /admin */ }
+        const sameAdmin = back.origin === new URL(request.url).origin && back.pathname === "/admin";
+        back.searchParams.delete("key");
         if (db && id) {
           try {
             await db.prepare("ALTER TABLE applications ADD COLUMN status TEXT").run();
@@ -56,16 +59,12 @@ export const Route = createFileRoute("/admin")({
             }
           } catch { /* best effort */ }
         }
-        return new Response(null, { status: 303, headers: { Location: back } });
+        return new Response(null, { status: 303, headers: { Location: sameAdmin ? back.pathname + back.search : "/admin", "Cache-Control": "no-store" } });
       },
       GET: async ({ request }) => {
         const url = new URL(request.url);
-        const key = url.searchParams.get("key") ?? "";
-        const env = bindings() as unknown as { ADMIN_KEY?: string };
-        const adminKey = env.ADMIN_KEY ?? "";
-        if (!adminKey || key !== adminKey) {
-          return new Response("Unauthorized", { status: 401, headers: { "Content-Type": "text/plain; charset=utf-8" } });
-        }
+        const denied = await requireAdmin(request);
+        if (denied) return denied;
         const type = url.searchParams.get("type") ?? "all"; // all | rider | inquiry
         const wantExport = url.searchParams.get("export") === "csv";
         const stFilter = url.searchParams.get("st") ?? "";           // 접수 상태 필터
@@ -124,13 +123,15 @@ export const Route = createFileRoute("/admin")({
           return new Response(csv, {
             headers: {
               "Content-Type": "text/csv; charset=utf-8",
+              "Cache-Control": "no-store",
+              "X-Robots-Tag": "noindex",
               "Content-Disposition": `attachment; filename="${fname}"`,
             },
           });
         }
 
         const tab = (t: string, name: string, n: number) =>
-          `<a class="tab${t === type ? " on" : ""}" href="/admin?key=${encodeURIComponent(key)}&type=${t}">${name} <b>${n}</b></a>`;
+          `<a class="tab${t === type ? " on" : ""}" href="/admin?type=${t}">${name} <b>${n}</b></a>`;
         const backHref = url.pathname + url.search;
         const stKey = (v: unknown) => { const t = String(v ?? "").trim(); return STATUSES.includes(t as typeof STATUSES[number]) ? t : "미처리"; };
         const trs = rows
@@ -145,13 +146,13 @@ export const Route = createFileRoute("/admin")({
 <td><span class="pill ${cls}">${esc(tg)}</span></td>
 <td><b>${esc(x.name)}</b></td><td>${esc(x.phone)}</td><td>${esc(x.area)}</td><td>${esc(x.bike)}</td><td>${esc(x.message)}</td>
 <td class="stc">
-<form method="post" action="/admin?key=${encodeURIComponent(key)}" class="stf">
+<form method="post" action="/admin" class="stf">
 <input type="hidden" name="id" value="${idv}"><input type="hidden" name="back" value="${esc(backHref)}">
 <select name="status">${opts}</select>
 <input type="text" name="memo" value="${esc(x.memo)}" placeholder="메모" maxlength="200">
 <button type="submit">저장</button>
 </form>
-<form method="post" action="/admin?key=${encodeURIComponent(key)}" class="stf" onsubmit="return confirm('이 접수를 삭제할까요? 되돌릴 수 없습니다.')">
+<form method="post" action="/admin" class="stf" onsubmit="return confirm('이 접수를 삭제할까요? 되돌릴 수 없습니다.')">
 <input type="hidden" name="id" value="${idv}"><input type="hidden" name="action" value="delete"><input type="hidden" name="back" value="${esc(backHref)}">
 <button type="submit" class="del">삭제</button>
 </form>
@@ -159,7 +160,7 @@ export const Route = createFileRoute("/admin")({
           })
           .join("");
         const stq = (v: string) => {
-          const sp = new URLSearchParams({ key });
+          const sp = new URLSearchParams();
           if (type !== "all") sp.set("type", type);
           if (v) sp.set("st", v);
           return "/admin?" + sp.toString();
@@ -167,7 +168,7 @@ export const Route = createFileRoute("/admin")({
         const stChips = ["", "미처리", "연락함", "완료", "보류"]
           .map((v) => `<a class="ct sm${stFilter === v ? " on" : ""}" href="${stq(v)}">${v || "전체 상태"}</a>`)
           .join(" ");
-        const expHref = `/admin?key=${encodeURIComponent(key)}&type=${type}&export=csv`;
+        const expHref = `/admin?type=${type}&export=csv`;
         // ---- AI chatbot logs (masked) ----
         let chatTopics: Array<{ topic: string; n: number }> = [];
         let chatFlagged = 0;
@@ -241,12 +242,14 @@ export const Route = createFileRoute("/admin")({
           return new Response(csv, {
             headers: {
               "Content-Type": "text/csv; charset=utf-8",
+              "Cache-Control": "no-store",
+              "X-Robots-Tag": "noindex",
               "Content-Disposition": `attachment; filename="corepartners_chatlogs_${tag}_${chatDays}d.csv"`,
             },
           });
         }
         const cq = (o: Record<string, string | number>) => {
-          const sp = new URLSearchParams({ key });
+          const sp = new URLSearchParams();
           if (type !== "all") sp.set("type", type);
           const merged: Record<string, string | number> = { ctopic: chatTopic, cdays: chatDays, cflag: chatFlagOnly ? 1 : 0, cpage: chatPage, ...o };
           for (const [k, v] of Object.entries(merged)) {
@@ -275,48 +278,56 @@ export const Route = createFileRoute("/admin")({
           .map((r) => `<tr class="${r.role === 'user' ? 'cu' : ''}${r.flagged ? ' cf' : ''}"><td>${esc(String(r.created_at ?? '').slice(5, 16).replace('T', ' '))}</td><td>${r.role === 'user' ? '👤 질문' : '🤖 답변'}</td><td>${esc(r.topic ?? '-')}</td><td>${r.flagged ? '📞 전화 안내' : ''}</td><td class="cc">${esc(r.content)}</td></tr>`)
           .join("");
         // ── 이번 주 미션 업데이트(배너 + 주차·기간 + 미션 조건)
+        const published = await readPromoPublication().catch(() => null);
         const {
           config: mcConfig,
           source: mcSource,
           savedAt: mcSavedAt,
-        } = await loadMissionConfig();
-        let promoMeta: { label?: string; start?: string; end?: string } = {};
+        } = published ? { config: published.config, source: "saved", savedAt: published.meta.savedAt } : await loadMissionConfig();
+        let promoMeta: { label?: string; start?: string; end?: string; savedAt?: string } = {};
         try {
           const pm = await bindings().STORAGE?.get("promo-meta");
           if (pm) promoMeta = (await pm.json()) as typeof promoMeta;
+
         } catch {
           /* 메타 없음 */
         }
+        if (published) promoMeta = published.meta;
         const endDate = String(promoMeta.end ?? "").slice(0, 10);
+        const receipt = url.searchParams.get("saved");
+        const confirmedSave = url.searchParams.get("promo") === "ok" && !!receipt &&
+          ((mcSource === "saved" && receipt === mcSavedAt) || receipt === promoMeta.savedAt);
         const mcData = JSON.stringify({
           config: mcConfig,
-          extractUrl: `/api/promo-extract?key=${encodeURIComponent(key)}`,
+          extractUrl: `/api/promo-extract`,
         }).replace(/</g, "\\u003c");
         const promoBoxHtml = `<div class="promo-box">
-<h2>📢 이번 주 쿠팡플러스 미션 업데이트</h2>
-<p class="c">${url.searchParams.get("promo") === "ok" ? '<b style="color:#5ff0b0">✔ 저장되었습니다. 사이트·챗봇에 즉시 반영됩니다.</b>' : "배너 이미지를 고르고 <b>🤖 AI로 배너 읽기</b>를 누르면 아래 표가 자동으로 채워집니다. 배너와 대조해 고친 뒤 저장하면 이번주 쿠팡플러스미션 페이지(배너·시간표·미션 카드·주간 누적·합계·FAQ)와 AI 상담 챗봇에 반영됩니다."}</p>
+<h2 id="mission-update">이번 주 쿠팡플러스 미션 업데이트</h2>
+<p class="c">${confirmedSave ? '<b style="color:#5ff0b0">✔ 저장되었습니다. 사이트·챗봇에 즉시 반영됩니다.</b>' : "배너 이미지를 선택하면 날짜와 조건을 자동으로 읽어 아래 표에 채웁니다. 배너와 대조해 고친 뒤 저장하면 이번주 쿠팡플러스미션 페이지(배너·시간표·미션 카드·주간 누적·합계·FAQ)와 AI 상담 챗봇에 반영됩니다."}</p>
 <p class="c" style="font-size:12px">현재 미션 조건: ${mcSource === "saved" ? `관리자 저장값 (${esc(kst(mcSavedAt))} 저장)` : "기본값(2026.09.23 배너 기준) — 아직 관리자 저장 이력 없음"}</p>
-<form id="mcForm" method="post" enctype="multipart/form-data" action="/api/promo-upload?key=${encodeURIComponent(key)}">
+<form id="mcForm" method="post" enctype="multipart/form-data" action="/api/promo-upload">
 <div class="mc-row">
-<label class="c">배너 이미지 <input type="file" name="banner" id="mcBanner" accept="image/webp,image/png,image/jpeg"></label>
+<label class="c">배너 이미지 <input type="file" name="banner" id="mcBanner" required accept="image/webp,image/png,image/jpeg"></label>
 <button type="button" id="mcAi" class="mc-ai-btn">🤖 AI로 배너 읽어 조건 채우기</button>
 <span id="mcAiMsg" class="c"></span>
 </div>
 <div class="mc-row">
 <input type="text" name="label" value="${esc(promoMeta.label ?? "")}" placeholder="주차 라벨 (예: 2026년 9월 4주차)" maxlength="60" class="mc-in" style="flex:1;min-width:220px">
-<label class="c">시작 <input type="date" name="start" value="${esc(promoMeta.start ?? "")}" class="mc-in"></label>
-<label class="c">종료 <input type="date" name="end" value="${esc(endDate)}" class="mc-in"></label>
+<label class="c">시작 <input type="date" name="start" required value="${esc(promoMeta.start ?? "")}" class="mc-in"></label>
+<label class="c">종료 <input type="date" name="end" required value="${esc(endDate)}" class="mc-in"></label>
 </div>
+<p class="c">지급 방식은 각 행마다 선택합니다. 데일리: 선택한 요일마다 개별 지급 · 기간합산: 선택한 요일 합산 후 한 번 지급. 올빼미 종료 시간이 시작보다 이르면 익일 종료로 적용합니다(시작 요일 기준).</p>
+<img class="promo-prev" id="mcPreview" alt="선택한 새 배너 미리보기" hidden>
 <div id="mcEditor"></div>
 <input type="hidden" name="missions_json" id="mcJson">
 <label class="mc-confirm"><input type="checkbox" name="confirm" value="1" id="mcConfirm"> 배너와 미션 조건(건수·금액·시간)을 대조해 확인했습니다. 저장하면 사이트와 챗봇에 그대로 게시됩니다.</label>
-<div class="mc-row"><button type="submit">저장하기</button><span id="mcSaveMsg" class="c" style="white-space:pre-line"></span></div>
+<div class="mc-row"><button type="submit">확인한 배너와 조건 게시</button><span id="mcSaveMsg" class="c" style="white-space:pre-line"></span></div>
 </form>
 <p class="c">현재 배너 미리보기:</p>
 <img class="promo-prev" src="/promo-banner?t=${Date.now()}" alt="현재 프로모션 배너">
 </div>
 <script type="application/json" id="mcData">${mcData}</script>
-<script src="/assets/admin-mission.js?v=2"></script>`;
+<script src="/assets/admin-mission.js?v=6"></script>`;
         const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>지원·문의 접수 관리 · 코아파트너스</title><style>
 body{font-family:system-ui,'Malgun Gothic',sans-serif;background:#0b1a38;color:#eef3fc;margin:0;padding:22px}
 h1{font-size:20px;margin:0 0 4px}
@@ -372,7 +383,9 @@ tr.st-hold td:first-child{border-left:3px solid #8b9cbe}
 .mc-ai{background:#3b2f0b;border:1px solid #fbbf24;color:#fde68a;border-radius:9px;padding:9px 12px;font-size:13px;margin:0 0 10px}
 .mc-block{background:#0f2244;border:1px solid #26436f;border-radius:10px;padding:12px 14px;margin:0 0 10px}
 .mc-h{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.mc-table-wrap{max-width:100%;overflow-x:auto}
 .mc-t{width:auto;font-size:12.5px;margin:4px 0}
+.mc-basis{min-width:128px;white-space:nowrap}
 .mc-t th{position:static;background:#152a4e}
 .mc-t td,.mc-t th{padding:6px 8px}
 .mc-days label{margin-right:6px;white-space:nowrap;font-size:12.5px}
@@ -438,8 +451,9 @@ ${pagerHtml}
 <tbody>${chatTrs || '<tr><td colspan="5" style="text-align:center;color:#8b9cbe;padding:26px">챗봇 활성화 후 대화가 여기에 쌓입니다. (주 1회 훑어보고 자주 묻는 주제를 지식에 보강하세요)</td></tr>'}</tbody></table>
 ${pagerHtml}
 </body></html>`;
-        return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+        return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer" } });
       },
     },
   },
 });
+

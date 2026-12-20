@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { requireAdmin } from "../../lib/admin-access.server";
 import { bindings } from "../../lib/bindings.server";
 import {
   EXTRACT_FALLBACK_MODEL,
@@ -25,12 +26,9 @@ export const Route = createFileRoute("/api/promo-extract")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const url = new URL(request.url);
-        const key = url.searchParams.get("key") ?? "";
-        const env = bindings() as unknown as { ADMIN_KEY?: string; ANTHROPIC_API_KEY?: string };
-        if (!env.ADMIN_KEY || key !== env.ADMIN_KEY) {
-          return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
-        }
+        const denied = await requireAdmin(request, true);
+        if (denied) return denied;
+        const env = bindings() as unknown as { ANTHROPIC_API_KEY?: string };
         if (!env.ANTHROPIC_API_KEY) {
           return Response.json({
             ok: false,

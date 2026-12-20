@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { missionSummaryEn } from "../lib/mission-config";
-import { loadMissionConfig } from "../lib/mission-config.server";
+import { loadCurrentPublicMissions } from "../lib/public-missions.server";
 
 const BODY = `# CORE PARTNERS · 코아파트너스
 
@@ -71,11 +71,14 @@ export const Route = createFileRoute("/llms.txt")({
   server: {
     handlers: {
       GET: async () => {
-        const { config } = await loadMissionConfig();
-        return new Response(BODY.replace("{{MISSIONS}}", missionSummaryEn(config)), {
+        const current = await loadCurrentPublicMissions();
+        const summary = current.kind === "verified"
+          ? `Mission period: ${current.meta.period}\n${missionSummaryEn(current.config)}`
+          : "Check the current public mission notice; no unverified rewards are listed.";
+        return new Response(BODY.replace("{{MISSIONS}}", summary), {
           headers: {
             "Content-Type": "text/plain; charset=utf-8",
-            "Cache-Control": "public, max-age=3600",
+            "Cache-Control": "no-cache, must-revalidate",
           },
         });
       },

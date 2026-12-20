@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { bindings } from "../lib/bindings.server";
+import { imageKey, PUBLICATION_ID } from "../lib/promo-publication";
+import { readPromoPublication } from "../lib/promo-publication.server";
 import { isBannerVersion } from "../lib/promo-meta";
 
 // Serves the current weekly promo banner: R2-uploaded version if present,
@@ -17,18 +19,22 @@ export const Route = createFileRoute("/promo-banner")({
     handlers: {
       GET: async ({ request }) => {
         const storage = bindings().STORAGE;
-        const versioned = isBannerVersion(new URL(request.url).searchParams.get("v"));
+        const version = new URL(request.url).searchParams.get("v") ?? "";
+        const immutable = PUBLICATION_ID.test(version);
+        const versioned = isBannerVersion(version) || immutable;
         const cacheControl = versioned ? "public, max-age=86400" : "no-cache, must-revalidate";
         if (storage) {
           try {
+            const p = !version ? await readPromoPublication() : null;
+            const key = immutable ? imageKey(version) : p ? imageKey(p.meta.v) : "promo-week";
             // Browser revalidation: If-None-Match → R2 conditional get.
             const inm = (request.headers.get("If-None-Match") ?? "")
               .replace(/^W\//, "")
               .replace(/"/g, "")
               .trim();
             const obj = inm
-              ? await storage.get("promo-week", { onlyIf: { etagDoesNotMatch: inm } })
-              : await storage.get("promo-week");
+              ? await storage.get(key, { onlyIf: { etagDoesNotMatch: inm } })
+              : await storage.get(key);
             if (obj) {
               const headers = new Headers({
                 "Content-Type": obj.httpMetadata?.contentType ?? "image/webp",
@@ -46,6 +52,7 @@ export const Route = createFileRoute("/promo-banner")({
             // fall through to static fallback
           }
         }
+        if (immutable) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
         return Response.redirect(new URL("/assets/promo-week.webp", request.url).toString(), 302);
       },
     },

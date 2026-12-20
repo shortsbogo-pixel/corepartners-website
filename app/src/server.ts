@@ -38,19 +38,37 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   });
 }
 
+function withPreviewNoindex(response: Response, env: unknown): Response {
+  const hfEnv = env && typeof env === "object" ? (env as { HF_ENV?: string }).HF_ENV : undefined;
+  if (hfEnv !== "preview" || response.headers.has("X-Robots-Tag")) return response;
+  const headers = new Headers(response.headers);
+  headers.set("X-Robots-Tag", "noindex, nofollow");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return applySecurityHeaders(await normalizeCatastrophicSsrResponse(response));
+      return withPreviewNoindex(
+        applySecurityHeaders(await normalizeCatastrophicSsrResponse(response)),
+        env,
+      );
     } catch (error) {
       console.error(error);
-      return applySecurityHeaders(
-        new Response(renderErrorPage(), {
-          status: 500,
-          headers: { "content-type": "text/html; charset=utf-8" },
-        }),
+      return withPreviewNoindex(
+        applySecurityHeaders(
+          new Response(renderErrorPage(), {
+            status: 500,
+            headers: { "content-type": "text/html; charset=utf-8" },
+          }),
+        ),
+        env,
       );
     }
   },

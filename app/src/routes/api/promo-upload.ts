@@ -1,26 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { requireAdmin } from "../../lib/admin-access.server";
 import { bindings } from "../../lib/bindings.server";
 import { validateMissionConfig } from "../../lib/mission-config";
-import { saveMissionConfig } from "../../lib/mission-config.server";
+import { publishPromo } from "../../lib/promo-publication";
 import { buildPromoMeta, cleanField } from "../../lib/promo-meta";
 
 const ALLOWED = new Set(["image/webp", "image/png", "image/jpeg"]);
 const MAX_BYTES = 5 * 1024 * 1024;
 
-// 관리자 "이번 주 미션 업데이트" 저장.
-// - 배너 이미지(선택): 올리면 교체 + promo-meta 새로 저장(새 버전 v)
-// - 미션 조건(missions_json, 선택): 검증 통과 + 확인 체크 시 mission-config 저장(이력 포함)
-// - 둘 다 없으면 400. 모든 검증을 저장 전에 끝내서 반쯤 저장된 상태가 생기지 않게 한다.
+// Publish the reviewed banner and mission terms as one version.
 export const Route = createFileRoute("/api/promo-upload")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const url = new URL(request.url);
-        const key = url.searchParams.get("key") ?? "";
-        const env = bindings() as unknown as { ADMIN_KEY?: string };
-        if (!env.ADMIN_KEY || key !== env.ADMIN_KEY) {
-          return new Response("Unauthorized", { status: 401 });
-        }
+        const denied = await requireAdmin(request, true);
+        if (denied) return denied;
         const storage = bindings().STORAGE;
         if (!storage) return new Response("Storage not available", { status: 500 });
 
@@ -73,36 +67,26 @@ export const Route = createFileRoute("/api/promo-upload")({
           missions = v.config;
         }
 
-        if (!file && !missions)
-          return bad("배너 이미지 또는 미션 조건 중 하나는 있어야 저장됩니다.");
+        if (!file || !missions || !start || !end)
+          return bad("게시하려면 배너 이미지, 시작·종료일, 확인된 미션 조건이 모두 필요합니다.");
+        const today = new Date(now.getTime() + 9 * 3600000).toISOString().slice(0, 10);
+        if (today < start || today > end)
+          return bad("현재 적용 기간의 배너만 게시할 수 있습니다. 예정 배너는 시작일에 게시해 주세요.");
 
-        // ── 4) 저장 (검증을 모두 통과한 뒤)
-        if (file) {
-          await storage.put("promo-week", await file.arrayBuffer(), {
-            httpMetadata: { contentType: file.type },
-          });
-          // 새 배너 → 새 버전(v). 기간 없이 올리면 지난 주 기간을 이어받지 않는다.
-          await storage.put("promo-meta", JSON.stringify(built.meta), {
-            httpMetadata: { contentType: "application/json" },
-          });
-        } else if (label || start || end) {
-          // 배너는 그대로 두고 라벨·기간만 고치는 경우: 이미지 버전(v)은 유지
-          let prevV = "";
-          try {
-            const prev = await storage.get("promo-meta");
-            if (prev) prevV = String(((await prev.json()) as { v?: unknown }).v ?? "");
-          } catch {
-            /* 없으면 버전 없이 저장 */
-          }
-          await storage.put("promo-meta", JSON.stringify({ ...built.meta, v: prevV }), {
-            httpMetadata: { contentType: "application/json" },
-          });
+        try {
+          await publishPromo(
+            (k, body, contentType) => storage.put(k, body, { httpMetadata: { contentType } }),
+            await file.arrayBuffer(),
+            file.type,
+            { meta: { ...built.meta, v: crypto.randomUUID(), savedAt: now.toISOString() }, config: missions },
+          );
+        } catch {
+          return new Response("게시를 완료하지 못했습니다. 관리자 화면에서 현재 게시본을 확인해 주세요.", { status: 503 });
         }
-        if (missions) await saveMissionConfig(missions, now);
 
         // back to the admin page with a success flag
         return Response.redirect(
-          new URL(`/admin?key=${encodeURIComponent(key)}&promo=ok`, request.url).toString(),
+          new URL(`/admin?promo=ok&saved=${encodeURIComponent(now.toISOString())}#mission-update`, request.url).toString(),
           303,
         );
       },

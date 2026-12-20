@@ -1,3 +1,4 @@
+/* release: verified-current-mission-chat; mixed-row-basis-v1 */
 /* 관리자 · 이번 주 미션 업데이트 편집기
    - 저장된 미션 조건(또는 기본값)을 표로 보여 주고 수정하게 한다.
    - "AI로 배너 읽기": 선택한 배너를 줄여서 /api/promo-extract 로 보내고, 돌아온 초안으로 표를 채운다.
@@ -52,13 +53,17 @@
     var x = Number(String(v).replace(/[,\s원건]/g, ""));
     return isFinite(x) ? x : 0;
   }
+  function groupBasis(m, g) {
+    return g.basis === "daily" || g.basis === "sum" ? g.basis : m.basis === "sum" ? "sum" : "daily";
+  }
   function missionMax(m) {
     if (!m.enabled) return 0;
     return m.groups.reduce(function (a, g) {
-      return a + num(g.pay) * (m.basis === "daily" ? g.days.length : 1);
+      return a + num(g.pay) * (groupBasis(m, g) === "daily" ? g.days.length : 1);
     }, 0);
   }
   function weeklyMax() {
+    if (state.weekly.enabled === false) return 0;
     var t = state.weekly.tiers;
     return t.length ? num(t[t.length - 1].total) : 0;
   }
@@ -108,23 +113,7 @@
         }),
         el("b", { text: " " + TITLES[k] }),
       ]),
-      (function () {
-        var s = el(
-          "select",
-          {
-            onchange: function (e) {
-              m.basis = e.target.value;
-              refreshTotals();
-            },
-          },
-          [
-            el("option", { value: "daily", text: "요일마다 개별 지급" }),
-            el("option", { value: "sum", text: "요일 묶음 합산 지급" }),
-          ],
-        );
-        s.value = m.basis;
-        return s;
-      })(),
+      el("span", { cls: "c", text: "각 줄에서 데일리 / 기간합산 선택" }),
     ]);
     head.querySelector("input").checked = m.enabled;
     box.appendChild(head);
@@ -136,7 +125,7 @@
       el(
         "tr",
         {},
-        ["요일", "시작", "종료", "건수", "금액(원)", ""].map(function (h) {
+        ["요일", "지급 방식", "시작", "종료", "건수", "금액(원)", ""].map(function (h) {
           return el("th", { text: h });
         }),
       ),
@@ -159,9 +148,23 @@
         cb.checked = g.days.indexOf(d) >= 0;
         dayCell.appendChild(el("label", {}, [cb, document.createTextNode(DAY_NAMES[d])]));
       });
+      var basisSelect = el("select", {
+        "aria-label": TITLES[k] + " " + (gi + 1) + "번째 줄 지급 방식",
+        cls: "mc-basis",
+        onchange: function (e) {
+          g.basis = e.target.value;
+          refreshTotals();
+        },
+      }, [
+        el("option", { value: "daily", text: "데일리 (매일)" }),
+        el("option", { value: "sum", text: "기간합산 (1회)" }),
+      ]);
+      basisSelect.value = groupBasis(m, g);
+      g.basis = basisSelect.value;
       tb.appendChild(
         el("tr", {}, [
           dayCell,
+          el("td", {}, [basisSelect]),
           el("td", {}, [
             el("input", {
               type: "time",
@@ -196,7 +199,7 @@
         ]),
       );
     });
-    box.appendChild(tb);
+    box.appendChild(el("div", { cls: "mc-table-wrap" }, [tb]));
     var foot = el("div", { cls: "mc-f" }, [
       el("button", {
         type: "button",
@@ -211,6 +214,7 @@
           };
           m.groups.push({
             days: [],
+            basis: groupBasis(m, last),
             from: last.from,
             to: last.to,
             count: last.count,
@@ -240,9 +244,18 @@
   }
 
   function weeklyBlock() {
+    var toggle = el("input", { type: "checkbox", onchange: function (e) {
+      state.weekly.enabled = e.target.checked;
+      render();
+    } });
+    toggle.checked = state.weekly.enabled !== false;
     var box = el("div", { cls: "mc-block" }, [
-      el("div", { cls: "mc-h" }, [el("b", { text: "④ 주간 누적 미션 (수~화 완료 건수)" })]),
+      el("div", { cls: "mc-h" }, [el("label", {}, [toggle, el("b", { text: " 주간 누적 미션 (수~화 완료 건수)" })])]),
     ]);
+    if (!toggle.checked) {
+      box.appendChild(el("p", { cls: "c", text: "이번 주에는 게시하지 않습니다." }));
+      return box;
+    }
     var tb = el("table", { cls: "mc-t" }, [
       el(
         "tr",
@@ -304,7 +317,7 @@
     });
     dup.checked = !!r.duplicate;
     return el("div", { cls: "mc-block" }, [
-      el("div", { cls: "mc-h" }, [el("b", { text: "⑤ 추가 혜택 · 공통 조건" })]),
+      el("div", { cls: "mc-h" }, [el("b", { text: "추가 혜택 · 공통 조건" })]),
       el("div", { cls: "mc-grid" }, [
         el("label", {}, [document.createTextNode("친구추천 보상(원) "), numInput(p, "friend", 90)]),
         el("label", {}, [
@@ -399,13 +412,48 @@
     return p[0] + "년 " + p[1] + "월 " + Math.ceil(p[2] / 7) + "주차";
   }
 
-  aiBtn.addEventListener("click", function () {
+  var extraction = 0, reading = false;
+  var confirmBox = document.getElementById("mcConfirm");
+  fileIn.addEventListener("change", function () {
+    extraction++;
+    reading = false;
+    aiBtn.disabled = false;
+    confirmBox.checked = false;
+    ["start", "end", "label"].forEach(function (name) { form.querySelector("[name=" + name + "]").value = ""; });
+    var preview = document.getElementById("mcPreview"), selected = fileIn.files && fileIn.files[0];
+    if (preview) {
+      preview.hidden = true;
+      preview.removeAttribute("src");
+      if (selected && selected.size <= 5 * 1024 * 1024 && /^(image\/webp|image\/png|image\/jpeg)$/.test(selected.type)) {
+        var imageReader = new FileReader();
+        imageReader.onload = function () {
+          if (fileIn.files && fileIn.files[0] === selected) {
+            preview.src = String(imageReader.result);
+            preview.hidden = false;
+          }
+        };
+        imageReader.readAsDataURL(selected);
+      }
+    }
+    if (selected) readBanner();
+  });
+  form.addEventListener("input", function (e) {
+    if (e.target !== confirmBox) confirmBox.checked = false;
+  });
+  function readBanner() {
     var f = fileIn.files && fileIn.files[0];
     if (!f) {
       say("먼저 배너 이미지를 선택하세요.", true);
       return;
     }
+    if (f.size > 5 * 1024 * 1024 || !/^(image\/webp|image\/png|image\/jpeg)$/.test(f.type)) {
+      say("5MB 이하의 WEBP, PNG, JPG 배너를 선택해 주세요.", true);
+      return;
+    }
+    var run = ++extraction;
+    reading = true;
     aiBtn.disabled = true;
+    confirmBox.checked = false;
     say("AI가 배너를 읽는 중입니다… (10~30초)");
     shrink(f)
       .then(function (blob) {
@@ -417,6 +465,7 @@
         return r.json();
       })
       .then(function (j) {
+        if (run !== extraction) return;
         if (!j.ok) {
           say(
             (j.error || "AI 읽기 실패") +
@@ -442,17 +491,20 @@
         );
       })
       .catch(function () {
+        if (run !== extraction) return;
         say("AI 읽기 중 오류가 났습니다. 표를 직접 수정해 주세요.", true);
       })
       .then(function () {
-        aiBtn.disabled = false;
+        if (run === extraction) { reading = false; aiBtn.disabled = false; }
       });
-  });
+  }
+  aiBtn.addEventListener("click", readBanner);
 
   // ── 저장
   var saveMsg = document.getElementById("mcSaveMsg");
   form.addEventListener("submit", function (e) {
     e.preventDefault();
+    if (reading) { saveMsg.textContent = "이미지에서 조건을 읽는 중입니다. 완료 후 확인해 주세요."; return; }
     document.getElementById("mcJson").value = JSON.stringify(state);
     if (!document.getElementById("mcConfirm").checked) {
       saveMsg.textContent = "배너와 조건을 대조한 뒤 확인란에 체크해 주세요.";
@@ -465,7 +517,7 @@
     saveMsg.style.color = "#c5d5ef";
     fetch(form.action, { method: "POST", body: new FormData(form) })
       .then(function (r) {
-        if (r.ok && r.url.indexOf("promo=ok") >= 0) {
+        if (r.ok && new URL(r.url).searchParams.get("promo") === "ok" && new URL(r.url).searchParams.has("saved")) {
           location.href = r.url;
           return;
         }
@@ -482,3 +534,4 @@
       });
   });
 })();
+
