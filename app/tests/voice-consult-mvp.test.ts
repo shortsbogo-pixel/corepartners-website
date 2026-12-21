@@ -630,4 +630,75 @@ describe("코아파트너스 한국어 AI 음성상담 MVP — 안전선 · 근�
     const voiceRes = applySecurityHeaders(new Response("ok"), { VOICE_CONSULT_ENABLED: "1" });
     expect(voiceRes.headers.get("Permissions-Policy")).toBe("camera=(), microphone=(self), geolocation=()");
   });
+
+  test("7. 근무시간 외 후속 조치 안내 — 다음 영업 시작 시각 계산, 긴급 상황(사고·고장) 119·보험사 우선 안내, 익일 상담 및 요약 후속 조치를 검증한다", async () => {
+    // (A) 다음 영업 시작 시각(nextOpenLabelKo) 정확도 검증
+    const beforeWork = evaluateVoiceSchedule({ nowMs: Date.parse("2026-12-21T09:00:00+09:00"), branch: "hq" });
+    expect(beforeWork.nextOpenLabelKo).toBe("오늘(월) 10:30");
+
+    const afterWorkMon = evaluateVoiceSchedule({ nowMs: Date.parse("2026-12-21T19:30:00+09:00"), branch: "hq" });
+    expect(afterWorkMon.nextOpenLabelKo).toBe("내일(화) 10:30");
+
+    // 12/23은 시험용 전 지점 임시 휴무이므로 12/22 퇴근 후에는 12/24(목)으로 건너뛰어야 함
+    const beforeTempClosed = evaluateVoiceSchedule({ nowMs: Date.parse("2026-12-22T19:00:00+09:00"), branch: "hq" });
+    expect(beforeTempClosed.nextOpenLabelKo).toBe("다음 영업일(12/24 목) 10:30");
+
+    // 성탄절(12/25 금) 기준: hq는 토·일 휴무라 12/28(월) 10:30, 자양센터는 토요일 근무라 내일(토) 10:00
+    const xmasHq = evaluateVoiceSchedule({ nowMs: Date.parse("2026-12-25T13:00:00+09:00"), branch: "hq" });
+    expect(xmasHq.nextOpenLabelKo).toBe("다음 영업일(12/28 월) 10:30");
+    const xmasJayang = evaluateVoiceSchedule({ nowMs: Date.parse("2026-12-25T13:00:00+09:00"), branch: "jayang" });
+    expect(xmasJayang.nextOpenLabelKo).toBe("내일(토) 10:00");
+
+    // (B) 긴급 사고·고장 발화 시 119·112·보험사 긴급출동 + 익일 대표전화 최우선 연계 안내 확인
+    const env = makeTrialEnv();
+    const afterWorkIso = "2026-12-21T19:30:00+09:00";
+    const startRes = await handleVoiceConsultPost(
+      new Request("http://127.0.0.1:4395/api/voice-consult", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-voice-test-now": afterWorkIso },
+        body: JSON.stringify({ action: "start", branch: "hq" }),
+      }),
+      env,
+    );
+    const startBody = (await startRes.json()) as {
+      sessionId: string;
+      nextOpenLabelKo: string;
+      greetingKo: string;
+    };
+    expect(startBody.nextOpenLabelKo).toBe("내일(화) 10:30");
+    expect(startBody.greetingKo).toContain("내일(화) 10:30");
+
+    const urgentRes = await handleVoiceConsultPost(
+      new Request("http://127.0.0.1:4395/api/voice-consult", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-voice-test-now": afterWorkIso },
+        body: JSON.stringify({
+          action: "turn",
+          sessionId: startBody.sessionId,
+          utterance: "지금 운행 중에 사고 났고 오토바이 시동이 안 걸려요 너무 급해요",
+        }),
+      }),
+      env,
+    );
+    const urgentBody = (await urgentRes.json()) as { replyKo: string; summaryText: string; handoffRecommended: boolean };
+    expect(urgentBody.handoffRecommended).toBe(true);
+    expect(urgentBody.replyKo).toContain("119·112");
+    expect(urgentBody.replyKo).toContain("보험사 긴급출동");
+    expect(urgentBody.replyKo).toContain("내일(화) 10:30");
+    expect(urgentBody.replyKo).toContain("042-672-0901");
+    expect(urgentBody.summaryText).toContain("다음 담당자 상담 시작: 내일(화) 10:30");
+    expect(urgentBody.summaryText).toContain("권장 후속 조치");
+
+    // (C) Gemini Live 시스템 지침에 근무시간 외 익일·긴급 후속 조치 규칙이 반영되는지 확인
+    const approved = selectApprovedRentDocs({ kstDate: "2026-12-21", branch: "all" });
+    const sysPrompt = buildGeminiRentSystemInstruction(approved, "2026-12-21", {
+      nextOpenLabelKo: "내일(화) 10:30",
+      windowReasonKo: "퇴근 후 시간(18:00 이후) — AI 음성상담 이용 가능",
+    });
+    expect(sysPrompt).toContain("근무시간 외 필수 후속 조치 안내 규칙");
+    expect(sysPrompt).toContain("내일(화) 10:30");
+    expect(sysPrompt).toContain("119·112");
+    expect(sysPrompt).toContain("보험사 긴급출동");
+    expect(sysPrompt).toContain("상담 요약 복사");
+  });
 });

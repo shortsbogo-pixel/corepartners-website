@@ -453,6 +453,7 @@
   // UI Elements inside #cwPanel
   var vbar = null;
   var statusEl = null;
+  var followUpEl = null;
   var prioRowEl = null;
   var askBtnEl = null;
   var sessBoxEl = null;
@@ -596,7 +597,8 @@
     if (msg.setupComplete !== undefined) {
       diag.liveWsConnected = true;
       startMicPcmStreamingToWs(activeStream, ws);
-      // 첫 인사를 Gemini Live 한국어 HD 네이티브 음성으로 즉시 발화 요청
+      var nextOpenTxt = (currentStatus && currentStatus.schedule && currentStatus.schedule.nextOpenLabelKo) || "다음 영업일 영업 시작 시";
+      // 첫 인사를 Gemini Live 한국어 HD 네이티브 음성으로 즉시 발화 요청 (근무시간 외 + 익일/긴급 후속 조치 포함)
       ws.send(
         JSON.stringify({
           clientContent: {
@@ -605,7 +607,10 @@
                 role: "user",
                 parts: [
                   {
-                    text: "배달용 오토바이 렌트 상담을 위해 음성 연결을 시작했습니다. 코아파트너스 AI 음성 상담임을 짧게 소개하고 어느 지역에서 단기와 장기 중 어떤 렌트를 찾는지 친절한 한국어 구어체로 한두 문장만 먼저 인사해 주세요."
+                    text:
+                      "현재 근무시간 외 음성 상담 연결이 시작되었습니다. 다음 담당자 상담은 " +
+                      nextOpenTxt +
+                      "부터입니다. 코아파트너스 AI 음성 상담임을 짧게 소개하고, 지금 렌트 문의를 남겨주시면 다음 영업 시작 시 담당자가 우선 안내해 드릴 수 있으며 긴급 사고·고장 시에는 119·112나 보험사 긴급출동을 먼저 이용하시도록 안내한 뒤, 어느 지역에서 단기와 장기 중 어떤 렌트를 찾으시는지 자연스러운 한국어 구어체로 짧게(2문장 이내) 먼저 인사해 주세요."
                   }
                 ]
               }
@@ -911,6 +916,7 @@
 
     if (!sch.voiceOpen) {
       prioRowEl.style.display = "flex";
+      if (followUpEl) followUpEl.style.display = "none";
       askBtnEl.disabled = true;
       askBtnEl.classList.add("is-closed");
       askBtnEl.textContent = "말로 물어보기 (출근 전·퇴근 후·휴일 운영)";
@@ -919,6 +925,14 @@
       }
     } else {
       prioRowEl.style.display = "none";
+      if (followUpEl) {
+        var nextLabel = sch.nextOpenLabelKo || "다음 영업일 영업 시작 시";
+        followUpEl.textContent =
+          "다음 담당자 상담: " +
+          nextLabel +
+          " · 요약 복사 후 카톡 접수 시 우선 안내 · 긴급 사고·고장은 119/112·보험사 긴급출동 우선";
+        followUpEl.style.display = "block";
+      }
       askBtnEl.disabled = Boolean(activeSessionId);
       askBtnEl.classList.remove("is-closed");
       askBtnEl.textContent = activeSessionId
@@ -1033,6 +1047,11 @@
     statusEl.className = "cw-vstatus";
     statusEl.id = "cwVoiceStatus";
 
+    followUpEl = document.createElement("div");
+    followUpEl.className = "cw-vfollowup";
+    followUpEl.id = "cwVoiceFollowUp";
+    followUpEl.style.display = "none";
+
     prioRowEl = document.createElement("div");
     prioRowEl.className = "cw-vprio";
     prioRowEl.id = "cwVoicePriorityLinks";
@@ -1095,6 +1114,7 @@
 
     vbar.appendChild(top);
     vbar.appendChild(statusEl);
+    vbar.appendChild(followUpEl);
     vbar.appendChild(prioRowEl);
     vbar.appendChild(askBtnEl);
     vbar.appendChild(sessBoxEl);

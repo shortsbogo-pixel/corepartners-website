@@ -69,6 +69,7 @@ export type VoiceScheduleDecision = {
   windowState: VoiceWindowState;
   reasonLabelKo: string;
   configuredHoursLabelKo: string;
+  nextOpenLabelKo: string;
 };
 
 export const TRIAL_VOICE_SCHEDULE: VoiceSchedulePolicy = {
@@ -196,6 +197,80 @@ export function parseOverridesJson(rawJson?: string): ScheduleOverride[] {
   }
 }
 
+const WEEKDAY_KO = ["일", "월", "화", "수", "목", "금", "토"] as const;
+
+function resolveDayHoursForDate(options: {
+  dateStr: string;
+  weekday: number;
+  branch: BranchId;
+  policy: VoiceSchedulePolicy;
+  allOverrides: ScheduleOverride[];
+}): DailyHours | null {
+  const matchedOverride =
+    options.allOverrides.find((o) => o.date === options.dateStr && o.branch === options.branch) ??
+    options.allOverrides.find((o) => o.date === options.dateStr && o.branch === "all");
+
+  if (matchedOverride) {
+    if (matchedOverride.mode === "closed") return null;
+    if (matchedOverride.mode === "custom_hours" && matchedOverride.hours) {
+      return matchedOverride.hours;
+    }
+  }
+  if (options.policy.holidays[options.dateStr]) return null;
+  return options.policy.branches[options.branch].weekdayHours[options.weekday] ?? null;
+}
+
+export function computeNextOpenLabelKo(options: {
+  nowMs: number;
+  branch: BranchId;
+  policy: VoiceSchedulePolicy;
+  allOverrides: ScheduleOverride[];
+}): string {
+  const todayKst = toKstParts(options.nowMs);
+
+  // 오늘 아직 출근 전인지 확인
+  const todayHours = resolveDayHoursForDate({
+    dateStr: todayKst.dateStr,
+    weekday: todayKst.weekday,
+    branch: options.branch,
+    policy: options.policy,
+    allOverrides: options.allOverrides,
+  });
+  if (todayHours) {
+    const openMin = parseHhMmToMinutes(todayHours.open);
+    const closeMin = parseHhMmToMinutes(todayHours.close);
+    if (todayKst.minuteOfDay < openMin) {
+      return `오늘(${WEEKDAY_KO[todayKst.weekday]}) ${todayHours.open}`;
+    }
+    if (todayKst.minuteOfDay < closeMin) {
+      return "현재 상담 운영 중";
+    }
+  }
+
+  // 익일 ~ 최대 14일 앞까지 다음 영업일 탐색
+  const baseMidnightKstMs = Date.parse(`${todayKst.dateStr}T00:00:00+09:00`);
+  for (let offsetDays = 1; offsetDays <= 14; offsetDays++) {
+    const nextKst = toKstParts(baseMidnightKstMs + offsetDays * 86_400_000);
+    const hrs = resolveDayHoursForDate({
+      dateStr: nextKst.dateStr,
+      weekday: nextKst.weekday,
+      branch: options.branch,
+      policy: options.policy,
+      allOverrides: options.allOverrides,
+    });
+    if (hrs) {
+      const wd = WEEKDAY_KO[nextKst.weekday];
+      if (offsetDays === 1) {
+        return `내일(${wd}) ${hrs.open}`;
+      }
+      const mm = Number(nextKst.dateStr.slice(5, 7));
+      const dd = Number(nextKst.dateStr.slice(8, 10));
+      return `다음 영업일(${mm}/${dd} ${wd}) ${hrs.open}`;
+    }
+  }
+  return "다음 영업일 영업 시작 시";
+}
+
 export function evaluateVoiceSchedule(options: {
   nowMs: number;
   branch?: string | null;
@@ -207,6 +282,12 @@ export function evaluateVoiceSchedule(options: {
   const branchCfg = policy.branches[branch];
   const kst = toKstParts(options.nowMs);
   const allOverrides = [...(options.extraOverrides ?? []), ...policy.overrides];
+  const nextOpenLabelKo = computeNextOpenLabelKo({
+    nowMs: options.nowMs,
+    branch,
+    policy,
+    allOverrides,
+  });
 
   // 1. 지점별 또는 전체 임시 변경(Override) 우선 확인
   const matchedOverride =
@@ -227,6 +308,7 @@ export function evaluateVoiceSchedule(options: {
         windowState: "temporary_closed",
         reasonLabelKo: `${matchedOverride.label} — AI 음성상담 이용 가능`,
         configuredHoursLabelKo: `임시 휴무 (${matchedOverride.label})`,
+        nextOpenLabelKo,
       };
     }
     if (matchedOverride.mode === "custom_hours" && matchedOverride.hours) {
@@ -246,6 +328,7 @@ export function evaluateVoiceSchedule(options: {
           windowState: "before_work",
           reasonLabelKo: `출근 전 시간(${matchedOverride.hours.open} 이전) — AI 음성상담 이용 가능`,
           configuredHoursLabelKo: hrsText,
+          nextOpenLabelKo,
         };
       }
       if (kst.minuteOfDay >= closeMin) {
@@ -261,6 +344,7 @@ export function evaluateVoiceSchedule(options: {
           windowState: "after_work",
           reasonLabelKo: `퇴근 후 시간(${matchedOverride.hours.close} 이후) — AI 음성상담 이용 가능`,
           configuredHoursLabelKo: hrsText,
+          nextOpenLabelKo,
         };
       }
       return {
@@ -275,6 +359,7 @@ export function evaluateVoiceSchedule(options: {
         windowState: "working_hours_override",
         reasonLabelKo: `현재 근무시간(${hrsText})에는 전화·카카오톡 상담을 우선 운영합니다`,
         configuredHoursLabelKo: hrsText,
+        nextOpenLabelKo,
       };
     }
   }
@@ -294,6 +379,7 @@ export function evaluateVoiceSchedule(options: {
       windowState: "public_holiday",
       reasonLabelKo: `휴일(${holidayName}) — AI 음성상담 이용 가능`,
       configuredHoursLabelKo: `공휴일 휴무 (${holidayName})`,
+      nextOpenLabelKo,
     };
   }
 
@@ -312,6 +398,7 @@ export function evaluateVoiceSchedule(options: {
       windowState: "weekend_closed",
       reasonLabelKo: "정기 휴무일 — AI 음성상담 이용 가능",
       configuredHoursLabelKo: "정기 휴무일",
+      nextOpenLabelKo,
     };
   }
 
@@ -332,6 +419,7 @@ export function evaluateVoiceSchedule(options: {
       windowState: "before_work",
       reasonLabelKo: `출근 전 시간(${dayHours.open} 이전) — AI 음성상담 이용 가능`,
       configuredHoursLabelKo: hrsText,
+      nextOpenLabelKo,
     };
   }
 
@@ -348,6 +436,7 @@ export function evaluateVoiceSchedule(options: {
       windowState: "after_work",
       reasonLabelKo: `퇴근 후 시간(${dayHours.close} 이후) — AI 음성상담 이용 가능`,
       configuredHoursLabelKo: hrsText,
+      nextOpenLabelKo,
     };
   }
 
@@ -363,5 +452,6 @@ export function evaluateVoiceSchedule(options: {
     windowState: "working_hours",
     reasonLabelKo: `현재 근무시간(${dayHours.open}~${dayHours.close})에는 전화·카카오톡 상담을 우선 운영합니다`,
     configuredHoursLabelKo: hrsText,
+    nextOpenLabelKo,
   };
 }

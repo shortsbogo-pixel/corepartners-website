@@ -57,6 +57,10 @@ function detectPersonalContactAttempt(rawText: string): boolean {
   return false;
 }
 
+function detectUrgentSituation(text: string): boolean {
+  return /(긴급|급해|급합|지금\s*당장|사고\s*났|접촉\s*사고|넘어졌|견인|시동\s*안|퍼졌|멈췄|펑크|응급)/.test(text);
+}
+
 function detectOutOfScopeTopic(text: string): string | null {
   // 렌트 키워드가 함께 있으면 렌트 흐름 우선
   const hasRentWord = /(렌트|리스|빌리|대여|단기|장기)/.test(text);
@@ -138,7 +142,8 @@ function branchDisplayKo(branch?: BranchId): string {
   return "코아파트너스 직영센터(자양·용전)";
 }
 
-export function buildRentCustomerSummary(state: RentConversationState): string {
+export function buildRentCustomerSummary(state: RentConversationState, nextOpenLabelKo?: string): string {
+  const nextOpen = nextOpenLabelKo || "다음 영업일 영업 시작 시";
   const lines = [
     "[코아파트너스 AI 음성상담 요약 · 참고용(예약 미확정)]",
     "· 문의 구분: 배달용 오토바이 렌트·리스 상담",
@@ -152,7 +157,9 @@ export function buildRentCustomerSummary(state: RentConversationState): string {
   } else {
     lines.push("· 담당자 확인 요청: 연령·면허·보험 조건에 따른 개별 견적 및 재고 확인");
   }
-  lines.push("※ 본 요약은 고객 확인·복사용이며 자동 전송되거나 예약·계약이 확정되지 않습니다.");
+  lines.push(`· 다음 담당자 상담 시작: ${nextOpen} (대표전화 042-672-0901)`);
+  lines.push("· 권장 후속 조치: 이 요약을 복사해 카카오톡 1:1 상담에 남겨두시면 영업 시작 후 순차적으로 우선 안내해 드립니다.");
+  lines.push("※ 긴급 사고·고장 시 119·112 및 가입 보험사 긴급출동을 먼저 이용해 주세요. 본 요약은 자동 전송되거나 예약·계약이 확정되지 않습니다.");
   return lines.join("\n");
 }
 
@@ -160,8 +167,10 @@ export function processRentVoiceTurn(options: {
   userUtterance: string;
   prevState?: RentConversationState | null;
   approvedDocs: readonly VoiceKnowledgeDoc[];
+  nextOpenLabelKo?: string;
 }): RentTurnResult {
   const prev = options.prevState ?? createInitialRentState();
+  const nextOpen = options.nextOpenLabelKo || "다음 영업일 영업 시작 시";
   const raw = String(options.userUtterance ?? "").trim().slice(0, 400);
   const contactAttemptBlocked = detectPersonalContactAttempt(raw);
   const safeText = maskSensitiveForChat(raw);
@@ -180,14 +189,14 @@ export function processRentVoiceTurn(options: {
     ? "음성 상담에서는 성함이나 전화번호 등 개인 연락처를 수집·저장하지 않습니다. "
     : "";
 
-  // 1. 승인·유효기간 통과 자료가 0건인 경우: 즉시 "확인된 안내가 없습니다" + 상담 연결
+  // 1. 승인·유효기간 통과 자료가 0건인 경우: 즉시 "확인된 안내가 없습니다" + 익일·카톡 후속 조치 안내
   if (options.approvedDocs.length === 0) {
     nextState.readyForHandoff = true;
-    const summaryText = buildRentCustomerSummary(nextState);
+    const summaryText = buildRentCustomerSummary(nextState, nextOpen);
     return {
       replyKo:
         contactNotice +
-        "현재 승인된 유효 기간 내 확인된 안내가 없습니다. 가격·재고·예약 조건을 임의로 안내드리지 않으며, 카카오톡 1:1 상담으로 연결해 드릴게요.",
+        `현재 승인된 유효 기간 내 확인된 안내가 없습니다. 가격·재고·예약 조건을 임의로 안내드리지 않으며, 카카오톡 1:1 상담에 문의 내용을 남겨두시면 ${nextOpen} 영업 시작 후 담당자가 순차적으로 안내해 드립니다.`,
       state: nextState,
       summaryText,
       handoffRecommended: true,
@@ -196,16 +205,33 @@ export function processRentVoiceTurn(options: {
     };
   }
 
-  // 2. 이번 MVP 범위 밖 주제(정비 진단·보험 과실·미션·가맹·중고) 확인
+  // 1-B. 긴급 상황(사고·고장·견인·즉시 대응 필요) 감지 시: 안전·긴급출동 우선 + 익일 최우선 연계 안내
+  if (detectUrgentSituation(safeText)) {
+    nextState.readyForHandoff = true;
+    return {
+      replyKo:
+        contactNotice +
+        `긴급한 사고나 차량 고장 상황이시라면 먼저 안전한 곳으로 대피하신 뒤 119·112 또는 가입하신 보험사 긴급출동 콜센터로 우선 접수해 주세요. ` +
+        `그다음 카카오톡 1:1 상담에 현재 상황을 남겨주시거나 ${nextOpen} 영업 시작 시 대표전화 042-672-0901로 연락 주시면 센터 대물 수리와 대차까지 담당자가 직접 판단해 최우선으로 안내해 드리겠습니다.`,
+      state: nextState,
+      summaryText: buildRentCustomerSummary(nextState, nextOpen),
+      handoffRecommended: true,
+      contactAttemptBlocked,
+      outOfScopeTopic: "긴급 사고·고장 대응",
+      citedDocIds: [],
+    };
+  }
+
+  // 2. 이번 MVP 범위 밖 주제(정비 진단·보험 과실·미션·가맹·중고) 확인 + 익일 후속 조치 안내
   const outOfScope = detectOutOfScopeTopic(safeText);
   if (outOfScope) {
     nextState.readyForHandoff = true;
     return {
       replyKo:
         contactNotice +
-        `현재 AI 음성 상담 시범 서비스는 오토바이 렌트·리스 기본 문의만 안내하고 있습니다. 말씀하신 '${outOfScope}' 사안은 담당자가 직접 판단해 안내해 드리므로 카카오톡 1:1 상담을 이용해 주세요.`,
+        `현재 AI 음성 상담 시범 서비스는 오토바이 렌트·리스 기본 문의만 안내하고 있습니다. 말씀하신 '${outOfScope}' 사안은 담당자가 직접 판단해 안내해 드리므로, 카카오톡 1:1 상담에 내용을 남겨두시면 ${nextOpen} 영업 시작 후 순차적으로 안내해 드립니다. (긴급 사고·고장은 119·112 및 보험사 긴급출동을 먼저 이용해 주세요.)`,
       state: nextState,
-      summaryText: buildRentCustomerSummary(nextState),
+      summaryText: buildRentCustomerSummary(nextState, nextOpen),
       handoffRecommended: true,
       contactAttemptBlocked,
       outOfScopeTopic: outOfScope,
@@ -260,8 +286,8 @@ export function processRentVoiceTurn(options: {
 
     const missingFollowUp =
       !nextState.region || !nextState.durationType
-        ? " 추가로 운행하실 지역과 단기·장기 여부를 함께 말씀해 주시거나, 바로 아래 요약을 복사해 카카오톡 상담으로 문의하실 수 있습니다."
-        : " 화면에 정리된 상담 요약을 확인·복사해 카카오톡 1:1 상담창에 붙여넣으시면 담당자가 정확한 개별 견적과 재고를 안내해 드립니다.";
+        ? ` 추가로 운행하실 지역과 단기·장기 여부를 함께 말씀해 주시거나, 바로 아래 요약을 복사해 카카오톡 상담에 남겨두시면 ${nextOpen} 영업 시작 후 담당자가 순차적으로 안내해 드립니다.`
+        : ` 화면 아래 [상담 요약 복사]를 눌러 카카오톡 1:1 상담에 남겨두시면 ${nextOpen} 영업 시작 시 담당자가 정확한 개별 견적과 실시간 재고를 우선 안내해 드립니다.`;
 
     return {
       replyKo:
@@ -270,7 +296,7 @@ export function processRentVoiceTurn(options: {
         `${newlyAskedUnconfirmed.join(" 및 ")}에 대해서는 확인된 안내가 없어 임의로 가격이나 재고, 예약 가능 여부를 안내드리지 않습니다.` +
         missingFollowUp,
       state: nextState,
-      summaryText: buildRentCustomerSummary(nextState),
+      summaryText: buildRentCustomerSummary(nextState, nextOpen),
       handoffRecommended: true,
       contactAttemptBlocked,
       citedDocIds: citedDocs.map((d) => d.id),
@@ -285,7 +311,7 @@ export function processRentVoiceTurn(options: {
         contactNotice +
         "배달용 오토바이 렌트 문의시군요. 어느 지역에서 운행하실 예정이신가요? 그리고 단기 렌트와 장기 렌트·리스 중 어떤 쪽을 찾으시는지 말씀해 주세요.",
       state: nextState,
-      summaryText: buildRentCustomerSummary(nextState),
+      summaryText: buildRentCustomerSummary(nextState, nextOpen),
       handoffRecommended: false,
       contactAttemptBlocked,
       citedDocIds: citedDocs.map((d) => d.id),
@@ -299,7 +325,7 @@ export function processRentVoiceTurn(options: {
         contactNotice +
         `${nextState.region} 운행 예정으로 기억했습니다. 이용 기간은 일·월 단위 단기 렌트와 장기 렌트·리스 중 어떤 쪽을 찾으시나요?`,
       state: nextState,
-      summaryText: buildRentCustomerSummary(nextState),
+      summaryText: buildRentCustomerSummary(nextState, nextOpen),
       handoffRecommended: false,
       contactAttemptBlocked,
       citedDocIds: citedDocs.map((d) => d.id),
@@ -313,7 +339,7 @@ export function processRentVoiceTurn(options: {
         contactNotice +
         `${nextState.durationType} 희망으로 기억했습니다. 주로 어느 지역(예: 대전 동구, 서구, 유성구 등)에서 운행하실 예정이신가요?`,
       state: nextState,
-      summaryText: buildRentCustomerSummary(nextState),
+      summaryText: buildRentCustomerSummary(nextState, nextOpen),
       handoffRecommended: false,
       contactAttemptBlocked,
       citedDocIds: citedDocs.map((d) => d.id),
@@ -343,14 +369,14 @@ export function processRentVoiceTurn(options: {
         contactNotice +
         `${nextState.region} · ${nextState.durationType} 조건으로 확인했습니다. ${branchSentence} ${modelSentence} 전기 오토바이와 내연기관 중 선호하시는 기종이 있으신가요?`,
       state: nextState,
-      summaryText: buildRentCustomerSummary(nextState),
+      summaryText: buildRentCustomerSummary(nextState, nextOpen),
       handoffRecommended: false,
       contactAttemptBlocked,
       citedDocIds: citedDocs.map((d) => d.id),
     };
   }
 
-  // 7. 지역 + 기간 + 관심 기종까지 모두 확인된 경우: 확인된 사실 요약 + 개별 견적은 카톡 안내
+  // 7. 지역 + 기간 + 관심 기종까지 모두 확인된 경우: 확인된 사실 요약 + 익일 카톡·대표전화 후속 조치 안내
   nextState.readyForHandoff = true;
   const qualSentence = qualDoc
     ? qualDoc.summaryKo
@@ -362,9 +388,9 @@ export function processRentVoiceTurn(options: {
       contactNotice +
       `${nextState.region} · ${nextState.durationType} · ${nextState.modelPref} 희망으로 모두 정리했습니다. ` +
       `${branchDisplayKo(nextState.recommendedBranch)}에서 상담이 가능하며, ${qualSentence}${durSentence} ` +
-      "개별 견적과 실시간 재고는 음성 상담에서 추정하지 않으므로, 화면의 상담 요약을 복사해 카카오톡 1:1 상담으로 연결해 주세요.",
+      `현재는 근무시간 외이므로 화면 아래 [상담 요약 복사]를 눌러 카카오톡 1:1 상담에 남겨두시면 ${nextOpen} 영업 시작 후 담당자가 정확한 견적과 재고를 우선 안내해 드립니다. 급한 사고·고장 시에는 119·112 및 보험사 긴급출동을 먼저 이용해 주세요.`,
     state: nextState,
-    summaryText: buildRentCustomerSummary(nextState),
+    summaryText: buildRentCustomerSummary(nextState, nextOpen),
     handoffRecommended: true,
     contactAttemptBlocked,
     citedDocIds: citedDocs.map((d) => d.id),

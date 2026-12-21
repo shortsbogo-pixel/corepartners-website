@@ -48,6 +48,7 @@
 .cw-vselects{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .cw-vbranch,.cw-vpreset{border:1px solid var(--line-2);border-radius:7px;padding:3px 6px;font-size:11px;background:#fff;color:var(--ink);font-weight:700;font-family:inherit}
 .cw-vstatus{font-size:11.5px;color:#334155;line-height:1.45}
+.cw-vfollowup{font-size:11px;line-height:1.48;color:#1e3a8a;background:#e0ecff;border:1px solid #bfdbfe;border-radius:8px;padding:6px 8px}
 .cw-vprio{display:flex;gap:6px;flex-wrap:wrap}
 .cw-vprio a{flex:1;min-width:120px;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:8px 10px;border-radius:9px;font-size:12px;font-weight:800;text-decoration:none;text-align:center}
 .cw-vprio .vp-tel{background:var(--ink);color:#fff}

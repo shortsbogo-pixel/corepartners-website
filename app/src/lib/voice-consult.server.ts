@@ -430,8 +430,8 @@ export async function handleVoiceConsultPost(
 
     const hasDocs = approvedDocs.length > 0;
     const greetingKo = hasDocs
-      ? "안녕하세요, 코아파트너스 AI 음성 상담 시범 서비스입니다. 사람이 아닌 AI가 확인된 렌트 기준만 안내해 드리며, 대화 원음과 전문은 저장하지 않습니다. 배달용 오토바이 렌트 문의시라면 어느 지역에서, 단기와 장기 중 어떤 쪽을 찾으시는지 말씀해 주세요."
-      : "안녕하세요, 코아파트너스 AI 음성 상담 시범 서비스입니다. 현재 승인된 유효 기간 내 확인된 안내가 없습니다. 카카오톡 1:1 상담을 통해 담당자에게 확인해 주세요.";
+      ? `안녕하세요, 코아파트너스 AI 음성 상담 시범 서비스입니다. 현재는 근무시간 외이며 다음 담당자 상담은 ${schedule.nextOpenLabelKo}부터 시작됩니다. 배달용 오토바이 렌트 문의시라면 어느 지역에서, 단기와 장기 중 어떤 쪽을 찾으시는지 말씀해 주세요. (긴급 사고·고장은 119·112 및 보험사 긴급출동을 먼저 이용해 주세요.)`
+      : `안녕하세요, 코아파트너스 AI 음성 상담 시범 서비스입니다. 현재 승인된 유효 기간 내 확인된 안내가 없습니다. 카카오톡 1:1 상담에 문의 내용을 남겨두시면 ${schedule.nextOpenLabelKo} 영업 시작 후 담당자가 순차적으로 안내해 드립니다.`;
 
     return Response.json(
       {
@@ -441,6 +441,8 @@ export async function handleVoiceConsultPost(
         configuredModel: resolveGeminiModelName(env),
         maxDurationSec: VOICE_MAX_DURATION_MS / 1000,
         expiresAtMs: session.expiresAtMs,
+        nextOpenLabelKo: schedule.nextOpenLabelKo,
+        followUpGuideKo: `다음 담당자 상담: ${schedule.nextOpenLabelKo} · 요약 복사 후 카카오톡 접수 시 우선 회신 · 긴급 사고·고장은 119/112·보험사 긴급출동 우선`,
         aiDisclosureKo:
           "AI 응대 고지: 본 상담은 AI가 승인된 기본 기준만 안내하며 가격·재고·예약을 확정하지 않습니다. (원음·대화 전문 무저장 · 최대 3분)",
         greetingKo,
@@ -499,6 +501,7 @@ export async function handleVoiceConsultPost(
       userUtterance: utterance,
       prevState: session.state,
       approvedDocs,
+      nextOpenLabelKo: schedule.nextOpenLabelKo,
     });
     session.state = result.state;
 
@@ -559,7 +562,11 @@ export async function handleVoiceConsultPost(
     const apiVersion = (env.VOICE_GEMINI_API_VERSION ?? DEFAULT_GEMINI_LIVE_API_VERSION).trim();
     const expireTime = new Date(Math.min(session.expiresAtMs, nowMs + VOICE_MAX_DURATION_MS)).toISOString();
     const newSessionExpireTime = new Date(nowMs + 60_000).toISOString();
-    const systemInstruction = buildGeminiRentSystemInstruction(approvedDocs, schedule.kst.dateStr);
+    const systemInstruction = buildGeminiRentSystemInstruction(approvedDocs, schedule.kst.dateStr, {
+      nextOpenLabelKo: schedule.nextOpenLabelKo,
+      windowReasonKo: schedule.reasonLabelKo,
+      branchLabel: schedule.branchLabel,
+    });
 
     try {
       const tokenRes = await fetcher(
