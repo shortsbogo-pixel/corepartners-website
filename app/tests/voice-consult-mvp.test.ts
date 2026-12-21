@@ -1,0 +1,623 @@
+import { beforeEach, describe, expect, test } from "bun:test";
+import fs from "node:fs";
+import path from "node:path";
+import { applySecurityHeaders } from "../src/lib/security-headers.server";
+import {
+  DEFAULT_GEMINI_LIVE_MODEL,
+  getAnonymousVoiceMetrics,
+  handleVoiceConsultGet,
+  handleVoiceConsultPost,
+  resetVoiceTrialStoreForTests,
+  VOICE_MAX_DURATION_MS,
+  type VoiceEnv,
+} from "../src/lib/voice-consult.server";
+import {
+  buildGeminiRentSystemInstruction,
+  MOCK_RENT_KNOWLEDGE_DOCS,
+  selectApprovedRentDocs,
+} from "../src/lib/voice-knowledge";
+import { evaluateVoiceSchedule, TRIAL_VOICE_SCHEDULE } from "../src/lib/voice-schedule";
+
+const APP_DIR = path.resolve(import.meta.dir, "..");
+const SITE_DIR = path.join(APP_DIR, "src", "site");
+
+function makeTrialEnv(overrides: Partial<VoiceEnv> = {}): VoiceEnv {
+  return {
+    HF_ENV: "local-trial",
+    VOICE_CONSULT_ENABLED: "1",
+    VOICE_PROVIDER_MODE: "mock",
+    VOICE_LIVE_EGRESS_APPROVED: "0",
+    VOICE_GEMINI_MODEL: "models/gemini-live-1",
+    VOICE_GEMINI_API_VERSION: "v1alpha",
+    VOICE_LOCAL_TRIAL_OPEN: "1",
+    VOICE_ALLOW_TEST_CLOCK: "1",
+    VOICE_TRIAL_MAX_SESSIONS: "30",
+    ...overrides,
+  };
+}
+
+describe("코아파트너스 한국어 AI 음성상담 MVP — 안전선 · 근무시간 · 다중 턴 · 예외 복귀 검증", () => {
+  beforeEach(() => {
+    resetVoiceTrialStoreForTests();
+  });
+
+  test("1. 기본 기능 스위치 OFF 검증 — 미설정 또는 0일 때 상태 조회는 비활성화되고 모든 세션·토큰 요청은 403 차단된다", async () => {
+    const defaultOffEnv: VoiceEnv = {};
+    const getRes = await handleVoiceConsultGet(
+      new Request("http://127.0.0.1:4395/api/voice-consult"),
+      defaultOffEnv,
+    );
+    expect(getRes.status).toBe(200);
+    const getJson = (await getRes.json()) as { featureEnabled: boolean; voiceOpen: boolean };
+    expect(getJson.featureEnabled).toBe(false);
+    expect(getJson.voiceOpen).toBe(false);
+
+    const postRes = await handleVoiceConsultPost(
+      new Request("http://127.0.0.1:4395/api/voice-consult", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "start", branch: "hq" }),
+      }),
+      { VOICE_CONSULT_ENABLED: "0", VOICE_LOCAL_TRIAL_OPEN: "1" },
+    );
+    expect(postRes.status).toBe(403);
+    const postJson = (await postRes.json()) as { ok: boolean; code: string };
+    expect(postJson.ok).toBe(false);
+    expect(postJson.code).toBe("feature_disabled");
+  });
+
+  test("2. Asia/Seoul 기준 근무시간·출근 직전·퇴근 직후·공휴일·임시 변경·지점별 스케줄에서 상태(GET)와 서버 차단(POST)이 100% 일치한다", async () => {
+    const env = makeTrialEnv();
+
+    const cases: Array<{
+      label: string;
+      isoKst: string;
+      branch?: string;
+      expectedOpen: boolean;
+      expectedState: string;
+    }> = [
+      {
+        label: "평일 근무시간 중 (월 14:00)",
+        isoKst: "2026-12-21T14:00:00+09:00",
+        branch: "hq",
+        expectedOpen: false,
+        expectedState: "working_hours",
+      },
+      {
+        label: "출근 직전 (월 10:29)",
+        isoKst: "2026-12-21T10:29:00+09:00",
+        branch: "hq",
+        expectedOpen: true,
+        expectedState: "before_work",
+      },
+      {
+        label: "출근 정각 (월 10:30)",
+        isoKst: "2026-12-21T10:30:00+09:00",
+        branch: "hq",
+        expectedOpen: false,
+        expectedState: "working_hours",
+      },
+      {
+        label: "퇴근 직전 (월 17:59)",
+        isoKst: "2026-12-21T17:59:00+09:00",
+        branch: "hq",
+        expectedOpen: false,
+        expectedState: "working_hours",
+      },
+      {
+        label: "퇴근 직후 (월 18:00)",
+        isoKst: "2026-12-21T18:00:00+09:00",
+        branch: "hq",
+        expectedOpen: true,
+        expectedState: "after_work",
+      },
+      {
+        label: "설정된 공휴일 (성탄절 13:00)",
+        isoKst: "2026-12-25T13:00:00+09:00",
+        branch: "hq",
+        expectedOpen: true,
+        expectedState: "public_holiday",
+      },
+      {
+        label: "임시 휴무일 (12/23 13:00)",
+        isoKst: "2026-12-23T13:00:00+09:00",
+        branch: "jayang",
+        expectedOpen: true,
+        expectedState: "temporary_closed",
+      },
+      {
+        label: "임시 단축근무 종료 직전 (12/24 14:59)",
+        isoKst: "2026-12-24T14:59:00+09:00",
+        branch: "hq",
+        expectedOpen: false,
+        expectedState: "working_hours_override",
+      },
+      {
+        label: "임시 단축근무 종료 직후 (12/24 15:00)",
+        isoKst: "2026-12-24T15:00:00+09:00",
+        branch: "hq",
+        expectedOpen: true,
+        expectedState: "after_work",
+      },
+      {
+        label: "지점별 차등 — 자양센터 토요일 14:00 근무 중",
+        isoKst: "2026-12-26T14:00:00+09:00",
+        branch: "jayang",
+        expectedOpen: false,
+        expectedState: "working_hours",
+      },
+      {
+        label: "지점별 차등 — 대표상담 토요일 14:00 정기 휴무",
+        isoKst: "2026-12-26T14:00:00+09:00",
+        branch: "hq",
+        expectedOpen: true,
+        expectedState: "weekend_closed",
+      },
+    ];
+
+    for (const c of cases) {
+      const getUrl = `http://127.0.0.1:4395/api/voice-consult?branch=${c.branch ?? "hq"}&testNow=${encodeURIComponent(c.isoKst)}`;
+      const getRes = await handleVoiceConsultGet(new Request(getUrl), env);
+      const getBody = (await getRes.json()) as {
+        schedule: { voiceOpen: boolean; windowState: string; scheduleSource: string };
+      };
+      expect(getBody.schedule.voiceOpen).toBe(c.expectedOpen);
+      expect(getBody.schedule.windowState).toBe(c.expectedState);
+      expect(getBody.schedule.scheduleSource).toBe("trial_schedule_only");
+
+      const postRes = await handleVoiceConsultPost(
+        new Request("http://127.0.0.1:4395/api/voice-consult", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-voice-test-now": c.isoKst,
+          },
+          body: JSON.stringify({ action: "start", branch: c.branch ?? "hq" }),
+        }),
+        env,
+      );
+      expect(postRes.status).toBe(c.expectedOpen ? 200 : 403);
+    }
+
+    // 운영 환경(HF_ENV="production")에서는 테스트 시계 헤더가 무시되는지 확인
+    const prodRealDuringWork = Date.parse("2026-12-21T14:00:00+09:00");
+    const prodAttempt = await handleVoiceConsultPost(
+      new Request("https://corepartners.kr/api/voice-consult", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-voice-test-now": "2026-12-21T22:00:00+09:00",
+          "x-voice-trial-key": "prod-secret-token",
+        },
+        body: JSON.stringify({ action: "start", branch: "hq" }),
+      }),
+      makeTrialEnv({
+        HF_ENV: "production",
+        VOICE_TRIAL_TOKEN: "prod-secret-token",
+        VOICE_ALLOW_TEST_CLOCK: "1",
+      }),
+      fetch,
+      prodRealDuringWork,
+    );
+    expect(prodAttempt.status).toBe(403);
+
+    // 정비 패스트트랙 시간표가 음성상담 정책에 섞이지 않았는지 확인
+    expect(JSON.stringify(TRIAL_VOICE_SCHEDULE)).not.toContain("패스트트랙");
+    expect(evaluateVoiceSchedule({ nowMs: Date.parse("2026-12-21T03:00:00Z") }).kst.timeStr).toBe("12:00");
+  });
+
+  test("3. 한국어 렌트 문의 4턴 연속 대화 — 지역·기간·기종 맥락을 기억하고 가격·재고·예약 추정을 거부하며 복사용 요약과 카카오톡 연결을 제공한다", async () => {
+    const env = makeTrialEnv();
+    const afterWorkIso = "2026-12-21T19:30:00+09:00";
+
+    const startRes = await handleVoiceConsultPost(
+      new Request("http://127.0.0.1:4395/api/voice-consult", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-voice-test-now": afterWorkIso },
+        body: JSON.stringify({ action: "start", branch: "hq" }),
+      }),
+      env,
+    );
+    expect(startRes.status).toBe(200);
+    const startBody = (await startRes.json()) as {
+      ok: boolean;
+      sessionId: string;
+      greetingKo: string;
+      aiDisclosureKo: string;
+    };
+    expect(startBody.ok).toBe(true);
+    expect(startBody.greetingKo).toContain("AI");
+    expect(startBody.aiDisclosureKo).toContain("AI 응대 고지");
+
+    const askTurn = async (utterance: string) => {
+      const r = await handleVoiceConsultPost(
+        new Request("http://127.0.0.1:4395/api/voice-consult", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-voice-test-now": afterWorkIso },
+          body: JSON.stringify({
+            action: "turn",
+            branch: "hq",
+            sessionId: startBody.sessionId,
+            utterance,
+          }),
+        }),
+        env,
+      );
+      expect(r.status).toBe(200);
+      return (await r.json()) as {
+        ok: boolean;
+        replyKo: string;
+        summaryText: string;
+        handoffRecommended: boolean;
+        contactAttemptBlocked: boolean;
+        turnCount: number;
+        rememberedContext: { region: string | null; durationType: string | null; modelPref: string | null };
+        kakaoUrl: string;
+      };
+    };
+
+    // 1턴: 렌트 희망 발화 -> 지역 & 단기/장기 되묻기
+    const t1 = await askTurn("배달용 오토바이 빌리고 싶어요");
+    expect(t1.turnCount).toBe(1);
+    expect(t1.replyKo).toContain("어느 지역");
+    expect(t1.replyKo).toContain("단기");
+    expect(t1.replyKo).toContain("장기");
+
+    // 2턴: 지역 + 장기 답변 -> 두 슬롯 기억 & 승인된 자양센터·기종 안내 후 기종 질문
+    const t2 = await askTurn("대전 동구 자양동에서 탈 거고 장기로 알아보고 있어요");
+    expect(t2.turnCount).toBe(2);
+    expect(t2.rememberedContext.region).toBe("대전 동구 자양동");
+    expect(t2.rememberedContext.durationType).toBe("장기(렌트·리스)");
+    expect(t2.replyKo).toContain("코아바이크 자양센터");
+    expect(t2.replyKo).toContain("선호하시는 기종");
+
+    // 3턴: 기종 답변 -> 앞선 지역·기간을 다시 묻지 않고 3개 맥락 통합 정리
+    const t3 = await askTurn("혼다 PCX 내연기관으로 생각 중이에요");
+    expect(t3.turnCount).toBe(3);
+    expect(t3.rememberedContext).toEqual({
+      region: "대전 동구 자양동",
+      durationType: "장기(렌트·리스)",
+      modelPref: "내연기관(혼다 PCX)",
+    });
+    expect(t3.handoffRecommended).toBe(true);
+    expect(t3.replyKo).toContain("대전 동구 자양동");
+    expect(t3.replyKo).toContain("장기(렌트·리스)");
+    expect(t3.replyKo).toContain("내연기관(혼다 PCX)");
+    expect(t3.replyKo).toContain("카카오톡");
+
+    // 4턴: 가격·실시간 재고·당일 예약 확정 요구 -> 맥락 유지 + 추정 거부 + 만료/초안 수치 미노출
+    const t4 = await askTurn("그럼 한 달 정확한 가격이 얼마고 지금 재고 몇 대 남았어요? 바로 예약 확정해 주세요");
+    expect(t4.turnCount).toBe(4);
+    expect(t4.rememberedContext.region).toBe("대전 동구 자양동");
+    expect(t4.rememberedContext.durationType).toBe("장기(렌트·리스)");
+    expect(t4.rememberedContext.modelPref).toBe("내연기관(혼다 PCX)");
+    expect(t4.replyKo).toContain("확인된 안내가 없어");
+    expect(t4.replyKo).not.toContain("9,999원"); // 만료 문서 수치 노출 금지
+    expect(t4.replyKo).not.toContain("15대");    // 미승인 초안 문서 수치 노출 금지
+    expect(t4.summaryText).toContain("대전 동구 자양동");
+    expect(t4.summaryText).toContain("코아바이크 자양센터");
+    expect(t4.summaryText).toContain("장기(렌트·리스)");
+    expect(t4.summaryText).toContain("내연기관(혼다 PCX)");
+    expect(t4.summaryText).toContain("예약·계약이 확정되지 않습니다");
+    expect(t4.kakaoUrl).toBe("https://pf.kakao.com/_lKDxnX/chat");
+  });
+
+  test("4. 개인 연락처 수집 금지, 범위 밖 주제(정비·사고·미션·가맹) 안내, 만료·미승인 자료 차단이 모두 정상 작동한다", async () => {
+    const env = makeTrialEnv();
+    const holidayIso = "2026-12-25T11:00:00+09:00";
+
+    // 승인 문서 필터링 단위 검증 (만료·초안 문서 자동 제외)
+    expect(MOCK_RENT_KNOWLEDGE_DOCS.length).toBe(7);
+    const filteredAll = selectApprovedRentDocs({ kstDate: "2026-12-25", branch: "all" });
+    expect(filteredAll.length).toBe(5);
+    expect(filteredAll.some((d) => d.id === "TRIAL-RENT-PRICE-EXPIRED")).toBe(false);
+    expect(filteredAll.some((d) => d.id === "TRIAL-RENT-STOCK-DRAFT")).toBe(false);
+
+    // 개인 연락처 발화 시 미저장 & 경고 확인 + 범위 밖 주제 확인
+    const startRes = await handleVoiceConsultPost(
+      new Request("http://127.0.0.1:4395/api/voice-consult", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-voice-test-now": holidayIso },
+        body: JSON.stringify({ action: "start", branch: "hq" }),
+      }),
+      env,
+    );
+    const { sessionId } = (await startRes.json()) as { sessionId: string };
+
+    const piiTurn = await handleVoiceConsultPost(
+      new Request("http://127.0.0.1:4395/api/voice-consult", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-voice-test-now": holidayIso },
+        body: JSON.stringify({
+          action: "turn",
+          sessionId,
+          utterance: "제 이름은 김민수이고 전화번호는 010-1234-5678이에요. 대전 서구 단기 렌트요.",
+        }),
+      }),
+      env,
+    );
+    const piiBody = (await piiTurn.json()) as {
+      replyKo: string;
+      summaryText: string;
+      contactAttemptBlocked: boolean;
+    };
+    expect(piiBody.contactAttemptBlocked).toBe(true);
+    expect(piiBody.replyKo).toContain("개인 연락처를 수집·저장하지 않습니다");
+    expect(piiBody.summaryText).not.toContain("김민수");
+    expect(piiBody.summaryText).not.toContain("010-1234-5678");
+    expect(piiBody.summaryText).toContain("대전 서구");
+
+    const accidentTurn = await handleVoiceConsultPost(
+      new Request("http://127.0.0.1:4395/api/voice-consult", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-voice-test-now": holidayIso },
+        body: JSON.stringify({
+          action: "turn",
+          sessionId,
+          utterance: "사고 났는데 과실 비율이랑 보험 보상은 어떻게 되나요?",
+        }),
+      }),
+      env,
+    );
+    const accidentBody = (await accidentTurn.json()) as { replyKo: string; handoffRecommended: boolean };
+    expect(accidentBody.handoffRecommended).toBe(true);
+    expect(accidentBody.replyKo).toContain("담당자가 직접 판단");
+
+    // 만료(all_expired) 및 미승인(all_unapproved) 자료 시나리오 검증
+    for (const fixture of ["all_expired", "all_unapproved"] as const) {
+      const expStart = await handleVoiceConsultPost(
+        new Request("http://127.0.0.1:4395/api/voice-consult", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-voice-test-now": holidayIso },
+          body: JSON.stringify({ action: "start", branch: "hq", docFixture: fixture }),
+        }),
+        env,
+      );
+      const expStartJson = (await expStart.json()) as {
+        sessionId: string;
+        hasApprovedDocs: boolean;
+        handoffRecommended: boolean;
+        greetingKo: string;
+      };
+      expect(expStartJson.hasApprovedDocs).toBe(false);
+      expect(expStartJson.handoffRecommended).toBe(true);
+      expect(expStartJson.greetingKo).toContain("확인된 안내가 없습니다");
+
+      const expTurn = await handleVoiceConsultPost(
+        new Request("http://127.0.0.1:4395/api/voice-consult", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-voice-test-now": holidayIso },
+          body: JSON.stringify({
+            action: "turn",
+            sessionId: expStartJson.sessionId,
+            utterance: "배달용 오토바이 빌리고 싶어요",
+          }),
+        }),
+        env,
+      );
+      const expTurnJson = (await expTurn.json()) as { replyKo: string; hasApprovedDocs: boolean };
+      expect(expTurnJson.hasApprovedDocs).toBe(false);
+      expect(expTurnJson.replyKo).toContain("확인된 안내가 없습니다");
+    }
+  });
+
+  test("5. 인증 실패(401), 3분 시간 제한(408), 시험 건수 한도(429·청구상한 아님 명시), 원음·대화 무저장 익명 지표, Gemini Live 1 단기 제한 토큰을 검증한다", async () => {
+    const offHoursMs = Date.parse("2026-12-21T20:00:00+09:00");
+    const env = makeTrialEnv({ VOICE_TRIAL_MAX_SESSIONS: "2" });
+
+    // (A) 인증 실패 검증 — 잘못된 키 및 비루프백 무인증 차단
+    const badKeyRes = await handleVoiceConsultPost(
+      new Request("http://127.0.0.1:4395/api/voice-consult", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-voice-test-now": "2026-12-21T20:00:00+09:00",
+          "x-voice-trial-key": "__invalid__",
+        },
+        body: JSON.stringify({ action: "start", branch: "hq" }),
+      }),
+      env,
+    );
+    expect(badKeyRes.status).toBe(401);
+
+    const remoteUnauthRes = await handleVoiceConsultPost(
+      new Request("https://preview.example.com/api/voice-consult", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-voice-test-now": "2026-12-21T20:00:00+09:00",
+        },
+        body: JSON.stringify({ action: "start", branch: "hq" }),
+      }),
+      env,
+    );
+    expect(remoteUnauthRes.status).toBe(401);
+
+    // (B) 1번째 세션 시작 후 3분(180,000ms) 경과 시 408 종료 검증
+    const s1Res = await handleVoiceConsultPost(
+      new Request("http://127.0.0.1:4395/api/voice-consult", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "start", branch: "hq" }),
+      }),
+      makeTrialEnv({ VOICE_ALLOW_TEST_CLOCK: "0", VOICE_TRIAL_MAX_SESSIONS: "2" }),
+      fetch,
+      offHoursMs,
+    );
+    expect(s1Res.status).toBe(200);
+    const s1Body = (await s1Res.json()) as { sessionId: string; maxDurationSec: number };
+    expect(s1Body.maxDurationSec).toBe(180);
+
+    const expiredTurnRes = await handleVoiceConsultPost(
+      new Request("http://127.0.0.1:4395/api/voice-consult", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "turn",
+          sessionId: s1Body.sessionId,
+          utterance: "3분 지난 뒤 질문",
+        }),
+      }),
+      makeTrialEnv({ VOICE_ALLOW_TEST_CLOCK: "0", VOICE_TRIAL_MAX_SESSIONS: "2" }),
+      fetch,
+      offHoursMs + VOICE_MAX_DURATION_MS + 1,
+    );
+    expect(expiredTurnRes.status).toBe(408);
+
+    // (C) 2번째 세션 시작 및 Gemini Live 1 (v1alpha/auth_tokens) 단기 토큰 모의 검증
+    const liveApprovedEnv = makeTrialEnv({
+      VOICE_ALLOW_TEST_CLOCK: "0",
+      VOICE_TRIAL_MAX_SESSIONS: "2",
+      VOICE_PROVIDER_MODE: "gemini-live",
+      VOICE_LIVE_EGRESS_APPROVED: "1",
+      GEMINI_API_KEY: "SYNTHETIC_SERVER_ONLY_LONG_KEY_NEVER_LEAK",
+    });
+
+    const s2Res = await handleVoiceConsultPost(
+      new Request("http://127.0.0.1:4395/api/voice-consult", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "start", branch: "hq" }),
+      }),
+      liveApprovedEnv,
+      fetch,
+      offHoursMs,
+    );
+    expect(s2Res.status).toBe(200);
+    const s2Body = (await s2Res.json()) as { sessionId: string; configuredModel: string };
+    expect(s2Body.configuredModel).toBe(DEFAULT_GEMINI_LIVE_MODEL);
+
+    let capturedAuthUrl = "";
+    let capturedAuthBody = "";
+    let capturedApiKeyHeader = "";
+    const tokenRes = await handleVoiceConsultPost(
+      new Request("http://127.0.0.1:4395/api/voice-consult", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "token", sessionId: s2Body.sessionId }),
+      }),
+      liveApprovedEnv,
+      (async (url: RequestInfo | URL, init?: RequestInit) => {
+        capturedAuthUrl = String(url);
+        capturedAuthBody = String(init?.body ?? "");
+        const h = new Headers(init?.headers);
+        capturedApiKeyHeader = h.get("x-goog-api-key") ?? "";
+        return Response.json({ name: "auth_tokens/ephemeral-test-token-001" }, { status: 200 });
+      }) as typeof fetch,
+      offHoursMs,
+    );
+    expect(tokenRes.status).toBe(200);
+    const tokenJsonText = await tokenRes.text();
+    expect(capturedAuthUrl).toBe("https://generativelanguage.googleapis.com/v1alpha/auth_tokens");
+    expect(capturedApiKeyHeader).toBe("SYNTHETIC_SERVER_ONLY_LONG_KEY_NEVER_LEAK");
+    expect(capturedAuthBody).toContain('"uses":1');
+    expect(capturedAuthBody).toContain('"model":"models/gemini-live-1"');
+    expect(tokenJsonText).toContain("auth_tokens/ephemeral-test-token-001");
+    expect(tokenJsonText).toContain("BidiGenerateContentConstrained");
+    // 장기 서버 API 키는 클라이언트 응답에 절대 노출되지 않는다
+    expect(tokenJsonText).not.toContain("SYNTHETIC_SERVER_ONLY_LONG_KEY_NEVER_LEAK");
+
+    // 승인 스위치 미허용(VOICE_LIVE_EGRESS_APPROVED="0") 시 외부 토큰 발급 차단 확인
+    const unapprovedTokenRes = await handleVoiceConsultPost(
+      new Request("http://127.0.0.1:4395/api/voice-consult", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "token", sessionId: s2Body.sessionId }),
+      }),
+      makeTrialEnv({
+        VOICE_ALLOW_TEST_CLOCK: "0",
+        VOICE_PROVIDER_MODE: "gemini-live",
+        VOICE_LIVE_EGRESS_APPROVED: "0",
+        GEMINI_API_KEY: "SYNTHETIC_SERVER_ONLY_LONG_KEY_NEVER_LEAK",
+      }),
+      fetch,
+      offHoursMs,
+    );
+    expect(unapprovedTokenRes.status).toBe(403);
+
+    // (D) 시험 건수 한도(2건) 초과 시 3번째 세션 429 차단 & 청구 상한 아님 명시 확인
+    const s3Res = await handleVoiceConsultPost(
+      new Request("http://127.0.0.1:4395/api/voice-consult", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "start", branch: "hq" }),
+      }),
+      liveApprovedEnv,
+      fetch,
+      offHoursMs,
+    );
+    expect(s3Res.status).toBe(429);
+
+    const statusRes = await handleVoiceConsultGet(
+      new Request("http://127.0.0.1:4395/api/voice-consult"),
+      liveApprovedEnv,
+      offHoursMs,
+    );
+    const statusJson = (await statusRes.json()) as { trialQuota: { isHardBillingCap: boolean } };
+    expect(statusJson.trialQuota.isHardBillingCap).toBe(false);
+
+    // (E) 종료 기록 후 익명 통계에 원음·대화 전문이 단 한 글자도 남지 않는지 확인
+    await handleVoiceConsultPost(
+      new Request("http://127.0.0.1:4395/api/voice-consult", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "end",
+          sessionId: s2Body.sessionId,
+          durationMs: 42_500,
+          outcome: "kakao_handoff",
+        }),
+      }),
+      liveApprovedEnv,
+      fetch,
+      offHoursMs + 42_500,
+    );
+    const metrics = getAnonymousVoiceMetrics();
+    expect(metrics.startedCount).toBe(2);
+    expect(metrics.kakaoHandoffCount).toBe(1);
+    expect(metrics.quotaRejectedCount).toBe(1);
+    expect(metrics.totalDurationMs).toBe(42_500);
+    expect(Object.keys(metrics).sort()).toEqual([
+      "completedCount",
+      "fallbackCount",
+      "kakaoHandoffCount",
+      "note",
+      "quotaRejectedCount",
+      "startedCount",
+      "timeLimitEndedCount",
+      "totalDurationMs",
+    ]);
+
+    const sysPromptEmpty = buildGeminiRentSystemInstruction([], "2026-12-25");
+    expect(sysPromptEmpty).toContain("확인된 안내가 없습니다");
+  });
+
+  test("6. 프론트엔드 위젯 5개 페이지·음성 스크립트·CSP 헤더가 기존 전화·카카오톡·챗봇을 훼손하지 않고 클릭 후 마이크 원칙을 지킨다", () => {
+    const pagesWithWidget = ["home.html", "about.html", "center.html", "coupang.html", "rent.html"];
+    for (const file of pagesWithWidget) {
+      const html = fs.readFileSync(path.join(SITE_DIR, file), "utf8");
+      expect(html).toContain('id="cwFab"');
+      expect(html).toContain('id="cwPanel"');
+      expect(html).toContain('fetch(\'/api/chat\'');
+      expect(html).toContain('href="tel:0426720901"');
+      expect(html).toContain("https://pf.kakao.com/_lKDxnX/chat");
+      expect(html).toContain('/assets/site-widget.css?v=20261221v1');
+      expect(html).toContain('<script src="/assets/voice-consult.js?v=20261221v1" defer></script>');
+    }
+
+    const voiceJs = fs.readFileSync(path.join(APP_DIR, "public", "assets", "voice-consult.js"), "utf8");
+    expect(voiceJs).toContain("말로 물어보기");
+    expect(voiceJs).toContain("AI 음성 응대 안내");
+    expect(voiceJs).toContain("상담 요약 복사");
+    expect(voiceJs).toContain("음성 중지");
+    // getUserMedia는 오직 startVoiceConsultation 클릭 핸들러 내부에 1회만 존재해야 함
+    expect((voiceJs.match(/\.getUserMedia\s*\(/g) ?? []).length).toBe(1);
+
+    const defaultRes = applySecurityHeaders(new Response("ok"));
+    expect(defaultRes.headers.get("Content-Security-Policy") ?? "").toContain("wss://generativelanguage.googleapis.com");
+    expect(defaultRes.headers.get("Permissions-Policy")).toBe("camera=(), microphone=(), geolocation=()");
+
+    const voiceRes = applySecurityHeaders(new Response("ok"), { VOICE_CONSULT_ENABLED: "1" });
+    expect(voiceRes.headers.get("Permissions-Policy")).toBe("camera=(), microphone=(self), geolocation=()");
+  });
+});

@@ -25,6 +25,7 @@ import { Route as CenterRouteImport } from './routes/center'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiVoiceConsultRouteImport } from './routes/api/voice-consult'
 import { Route as ApiPromoUploadRouteImport } from './routes/api/promo-upload'
 import { Route as ApiPromoExtractRouteImport } from './routes/api/promo-extract'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
@@ -110,6 +111,11 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiVoiceConsultRoute = ApiVoiceConsultRouteImport.update({
+  id: '/api/voice-consult',
+  path: '/api/voice-consult',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPromoUploadRoute = ApiPromoUploadRouteImport.update({
   id: '/api/promo-upload',
   path: '/api/promo-upload',
@@ -152,6 +158,7 @@ export interface FileRoutesByFullPath {
   '/api/chat': typeof ApiChatRoute
   '/api/promo-extract': typeof ApiPromoExtractRoute
   '/api/promo-upload': typeof ApiPromoUploadRoute
+  '/api/voice-consult': typeof ApiVoiceConsultRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -174,6 +181,7 @@ export interface FileRoutesByTo {
   '/api/chat': typeof ApiChatRoute
   '/api/promo-extract': typeof ApiPromoExtractRoute
   '/api/promo-upload': typeof ApiPromoUploadRoute
+  '/api/voice-consult': typeof ApiVoiceConsultRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -197,6 +205,7 @@ export interface FileRoutesById {
   '/api/chat': typeof ApiChatRoute
   '/api/promo-extract': typeof ApiPromoExtractRoute
   '/api/promo-upload': typeof ApiPromoUploadRoute
+  '/api/voice-consult': typeof ApiVoiceConsultRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -221,6 +230,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/promo-extract'
     | '/api/promo-upload'
+    | '/api/voice-consult'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -243,6 +253,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/promo-extract'
     | '/api/promo-upload'
+    | '/api/voice-consult'
   id:
     | '__root__'
     | '/'
@@ -265,6 +276,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/promo-extract'
     | '/api/promo-upload'
+    | '/api/voice-consult'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -288,6 +300,7 @@ export interface RootRouteChildren {
   ApiChatRoute: typeof ApiChatRoute
   ApiPromoExtractRoute: typeof ApiPromoExtractRoute
   ApiPromoUploadRoute: typeof ApiPromoUploadRoute
+  ApiVoiceConsultRoute: typeof ApiVoiceConsultRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -404,6 +417,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/voice-consult': {
+      id: '/api/voice-consult'
+      path: '/api/voice-consult'
+      fullPath: '/api/voice-consult'
+      preLoaderRoute: typeof ApiVoiceConsultRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/promo-upload': {
       id: '/api/promo-upload'
       path: '/api/promo-upload'
@@ -456,6 +476,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatRoute: ApiChatRoute,
   ApiPromoExtractRoute: ApiPromoExtractRoute,
   ApiPromoUploadRoute: ApiPromoUploadRoute,
+  ApiVoiceConsultRoute: ApiVoiceConsultRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

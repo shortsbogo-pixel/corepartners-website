@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // 로컬 비공개 음성상담 MVP 전용 설정:
+  // 운영 DB(corepartners-db)·운영 R2(corepartners-assets)·운영 OAuth와 100% 분리(바인딩 0개)하며,
+  // 외부 유료 Gemini Live 호출도 기본 비활성(VOICE_LIVE_EGRESS_APPROVED="0")으로 둔다.
+  "name": "corepartners-voice-mvp-local",
+  "main": "dist/server/server.js",
+  "compatibility_date": "2025-05-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist/client",
+    "binding": "ASSETS",
+    "not_found_handling": "none"
+  },
+  "vars": {
+    "HF_ENV": "local-voice-trial",
+    "APP_SLUG": "corepartners-voice-mvp-local",
+    "VOICE_CONSULT_ENABLED": "1",
+    "VOICE_PROVIDER_MODE": "mock",
+    "VOICE_LIVE_EGRESS_APPROVED": "0",
+    "VOICE_GEMINI_MODEL": "models/gemini-live-1",
+    "VOICE_GEMINI_API_VERSION": "v1alpha",
+    "VOICE_LOCAL_TRIAL_OPEN": "1",
+    "VOICE_ALLOW_TEST_CLOCK": "1",
+    "VOICE_TRIAL_MAX_SESSIONS": "30"
+  }
+}

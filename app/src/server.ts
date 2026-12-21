@@ -56,7 +56,7 @@ export default {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return withPreviewNoindex(
-        applySecurityHeaders(await normalizeCatastrophicSsrResponse(response)),
+        applySecurityHeaders(await normalizeCatastrophicSsrResponse(response), env),
         env,
       );
     } catch (error) {
@@ -67,6 +67,7 @@ export default {
             status: 500,
             headers: { "content-type": "text/html; charset=utf-8" },
           }),
+          env,
         ),
         env,
       );

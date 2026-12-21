@@ -1,0 +1,372 @@
+/**
+ * 코아파트너스 한국어 AI 음성상담 MVP — 렌트 문의 다중 턴 맥락 엔진 & 요약 생성기
+ *
+ * 특징:
+ * 1. 앞 턴에서 말한 운행 지역(region), 희망 기간(durationType), 관심 기종(modelPref)을 기억해
+ *    이미 답한 항목을 다시 묻지 않고 부족한 맥락만 자연스럽게 되묻는다.
+ * 2. 가격·실시간 재고·예약 가능 여부나 만료/미승인 자료 질문에는 절대 수치를 추정하지 않고
+ *    "확인된 안내가 없습니다"라고 명확히 고지한 뒤 카카오톡 상담 + 요약 복사를 안내한다.
+ * 3. 고객이 성함·전화번호·주민번호 등 개인 연락처를 말해도 슬롯·요약에 절대 저장하지 않는다.
+ */
+
+import { maskSensitiveForChat } from "./chatbot.server";
+import type { VoiceKnowledgeDoc } from "./voice-knowledge";
+import type { BranchId } from "./voice-schedule";
+
+export type RentDurationType = "단기(일·월 단위)" | "장기(렌트·리스)";
+
+export type RentConversationState = {
+  turnCount: number;
+  region?: string;
+  recommendedBranch?: BranchId;
+  durationType?: RentDurationType;
+  modelPref?: string;
+  unconfirmedTopics: string[];
+  readyForHandoff: boolean;
+};
+
+export type RentTurnResult = {
+  replyKo: string;
+  state: RentConversationState;
+  summaryText: string;
+  handoffRecommended: boolean;
+  contactAttemptBlocked: boolean;
+  outOfScopeTopic?: string;
+  citedDocIds: string[];
+};
+
+const KAKAO_CHAT_URL = "https://pf.kakao.com/_lKDxnX/chat";
+export { KAKAO_CHAT_URL };
+
+export function createInitialRentState(): RentConversationState {
+  return {
+    turnCount: 0,
+    unconfirmedTopics: [],
+    readyForHandoff: false,
+  };
+}
+
+function detectPersonalContactAttempt(rawText: string): boolean {
+  const masked = maskSensitiveForChat(rawText);
+  if (/0\*\*-\*\*\*\*-\*\*\*\*|\[성명\]|\[주민등록번호\]|\[계좌번호\]|\[이메일\]|\[주소\]/.test(masked)) {
+    return true;
+  }
+  // 일반 휴대전화 숫자열 추가 감지 (공식 대표번호 제외)
+  const digits = rawText.replace(/\D/g, "");
+  if (/01[016789]\d{7,8}/.test(digits)) return true;
+  return false;
+}
+
+function detectOutOfScopeTopic(text: string): string | null {
+  // 렌트 키워드가 함께 있으면 렌트 흐름 우선
+  const hasRentWord = /(렌트|리스|빌리|대여|단기|장기)/.test(text);
+  if (!hasRentWord) {
+    if (/(과실|합의금|보험\s*보상|대물\s*접수|사고\s*접수|사고\s*났)/.test(text)) {
+      return "사고 접수 및 보험 보상·과실 판단";
+    }
+    if (/(고장|수리비|정비\s*견적|엔진오일|브레이크\s*패드|타이어\s*교체|정비\s*예약)/.test(text)) {
+      return "정비 진단 및 수리 확정 견적";
+    }
+    if (/(주간\s*미션|올빼미\s*미션|콜비|쿠팡\s*지원|배민\s*지원|라이더\s*모집)/.test(text)) {
+      return "라이더 모집 및 최신 미션 조건";
+    }
+    if (/(가맹점|가게\s*입점|포스\s*연동|배달대행\s*입점)/.test(text)) {
+      return "가맹점 입점 상담";
+    }
+    if (/(중고\s*구매|중고\s*시세|부품\s*구매)/.test(text)) {
+      return "부품·중고 매매 상세 안내";
+    }
+  }
+  return null;
+}
+
+function extractRegion(text: string): { region: string; branch: BranchId } | null {
+  if (/자양동/.test(text)) return { region: "대전 동구 자양동", branch: "jayang" };
+  if (/용전동|복합터미널/.test(text)) return { region: "대전 동구 용전동", branch: "yongjeon" };
+  if (/홍도동/.test(text)) return { region: "대전 동구 홍도동", branch: "yongjeon" };
+  if (/동구/.test(text)) return { region: "대전 동구", branch: "jayang" };
+  if (/중구|은행동|대흥동|유천동/.test(text)) return { region: "대전 중구", branch: "jayang" };
+  if (/서구|둔산|갈마|탄방|관저|도안/.test(text)) return { region: "대전 서구", branch: "yongjeon" };
+  if (/유성|봉명|궁동|노은|테크노/.test(text)) return { region: "대전 유성구", branch: "yongjeon" };
+  if (/대덕|오정|송촌|신탄진/.test(text)) return { region: "대전 대덕구", branch: "yongjeon" };
+  if (/대전/.test(text)) return { region: "대전 지역", branch: "hq" };
+  if (/세종|청주|계룡|논산|금산|옥천|공주|타지역|서울|부산/.test(text)) {
+    return { region: "대전 외 인근 지역", branch: "hq" };
+  }
+  return null;
+}
+
+function extractDuration(text: string, hasExistingDuration = false): RentDurationType | null {
+  if (/(장기|리스|6개월|1년|12개월|오래|전업|계속)/.test(text)) return "장기(렌트·리스)";
+  if (/단기/.test(text)) return "단기(일·월 단위)";
+  if (hasExistingDuration) return null;
+  const withoutMonthlyRate = text.replace(
+    /(한\s*달|1개월|월)\s*(정확한\s*|대략\s*)?(가격|요금|비용|단가|납입|렌트비|리스료|얼마)/g,
+    "",
+  );
+  if (/(하루|일주일|1주|한\s*달|1개월|잠깐|체험|며칠|일\s*렌트|월\s*렌트)/.test(withoutMonthlyRate)) {
+    return "단기(일·월 단위)";
+  }
+  return null;
+}
+
+function extractModelPref(text: string): string | null {
+  if (/(고고로|gogoro|전기|ev|배터리)/i.test(text)) return "전기 오토바이(고고로 계열)";
+  if (/(pcx|피씨엑스)/i.test(text)) return "내연기관(혼다 PCX)";
+  if (/(nmax|엔맥스)/i.test(text)) return "내연기관(야마하 NMAX)";
+  if (/(내연|휘발유|스쿠터|125)/.test(text)) return "내연기관 스쿠터(PCX·NMAX 계열)";
+  return null;
+}
+
+function detectUnconfirmedQuestions(text: string): string[] {
+  const found: string[] = [];
+  if (/(얼마|가격|요금|비용|보증금|월\s*납입|단가|견적|할인)/.test(text)) {
+    found.push("개별 렌트·리스 요금 및 보증금 견적");
+  }
+  if (/(재고|남은|몇\s*대|바로\s*출고|오늘\s*출고|당일\s*출고|차\s*있나)/.test(text)) {
+    found.push("실시간 보유 재고 및 출고 가능 대수");
+  }
+  if (/(예약|계약\s*확정|찜|잡아\s*주|확정해)/.test(text)) {
+    found.push("예약 가능 여부 및 계약 확정");
+  }
+  return found;
+}
+
+function branchDisplayKo(branch?: BranchId): string {
+  if (branch === "jayang") return "코아바이크 자양센터(대전 동구 자양동)";
+  if (branch === "yongjeon") return "진바이크 용전센터(대전 동구 용전동)";
+  return "코아파트너스 직영센터(자양·용전)";
+}
+
+export function buildRentCustomerSummary(state: RentConversationState): string {
+  const lines = [
+    "[코아파트너스 AI 음성상담 요약 · 참고용(예약 미확정)]",
+    "· 문의 구분: 배달용 오토바이 렌트·리스 상담",
+    `· 운행 희망 지역: ${state.region ?? "미지정 (담당자 상담 시 확인)"}`,
+    `· 안내 직영 거점: ${branchDisplayKo(state.recommendedBranch)}`,
+    `· 희망 이용 기간: ${state.durationType ?? "미지정 (단기/장기 상담 시 선택)"}`,
+    `· 관심 차종 구분: ${state.modelPref ?? "미지정 (전기 고고로 / 내연 PCX·NMAX 상담)"}`,
+  ];
+  if (state.unconfirmedTopics.length > 0) {
+    lines.push(`· 담당자 확인 요청: ${state.unconfirmedTopics.join(", ")}`);
+  } else {
+    lines.push("· 담당자 확인 요청: 연령·면허·보험 조건에 따른 개별 견적 및 재고 확인");
+  }
+  lines.push("※ 본 요약은 고객 확인·복사용이며 자동 전송되거나 예약·계약이 확정되지 않습니다.");
+  return lines.join("\n");
+}
+
+export function processRentVoiceTurn(options: {
+  userUtterance: string;
+  prevState?: RentConversationState | null;
+  approvedDocs: readonly VoiceKnowledgeDoc[];
+}): RentTurnResult {
+  const prev = options.prevState ?? createInitialRentState();
+  const raw = String(options.userUtterance ?? "").trim().slice(0, 400);
+  const contactAttemptBlocked = detectPersonalContactAttempt(raw);
+  const safeText = maskSensitiveForChat(raw);
+
+  const nextState: RentConversationState = {
+    turnCount: prev.turnCount + 1,
+    region: prev.region,
+    recommendedBranch: prev.recommendedBranch,
+    durationType: prev.durationType,
+    modelPref: prev.modelPref,
+    unconfirmedTopics: [...prev.unconfirmedTopics],
+    readyForHandoff: prev.readyForHandoff,
+  };
+
+  const contactNotice = contactAttemptBlocked
+    ? "음성 상담에서는 성함이나 전화번호 등 개인 연락처를 수집·저장하지 않습니다. "
+    : "";
+
+  // 1. 승인·유효기간 통과 자료가 0건인 경우: 즉시 "확인된 안내가 없습니다" + 상담 연결
+  if (options.approvedDocs.length === 0) {
+    nextState.readyForHandoff = true;
+    const summaryText = buildRentCustomerSummary(nextState);
+    return {
+      replyKo:
+        contactNotice +
+        "현재 승인된 유효 기간 내 확인된 안내가 없습니다. 가격·재고·예약 조건을 임의로 안내드리지 않으며, 카카오톡 1:1 상담으로 연결해 드릴게요.",
+      state: nextState,
+      summaryText,
+      handoffRecommended: true,
+      contactAttemptBlocked,
+      citedDocIds: [],
+    };
+  }
+
+  // 2. 이번 MVP 범위 밖 주제(정비 진단·보험 과실·미션·가맹·중고) 확인
+  const outOfScope = detectOutOfScopeTopic(safeText);
+  if (outOfScope) {
+    nextState.readyForHandoff = true;
+    return {
+      replyKo:
+        contactNotice +
+        `현재 AI 음성 상담 시범 서비스는 오토바이 렌트·리스 기본 문의만 안내하고 있습니다. 말씀하신 '${outOfScope}' 사안은 담당자가 직접 판단해 안내해 드리므로 카카오톡 1:1 상담을 이용해 주세요.`,
+      state: nextState,
+      summaryText: buildRentCustomerSummary(nextState),
+      handoffRecommended: true,
+      contactAttemptBlocked,
+      outOfScopeTopic: outOfScope,
+      citedDocIds: [],
+    };
+  }
+
+  // 3. 사용자 발화에서 슬롯 추출 및 누적 기억
+  const regionMatch = extractRegion(safeText);
+  if (regionMatch) {
+    nextState.region = regionMatch.region;
+    nextState.recommendedBranch = regionMatch.branch;
+  }
+  const durMatch = extractDuration(safeText, Boolean(prev.durationType));
+  if (durMatch) {
+    nextState.durationType = durMatch;
+  }
+  const modelMatch = extractModelPref(safeText);
+  if (modelMatch) {
+    nextState.modelPref = modelMatch;
+  }
+  for (const topic of detectUnconfirmedQuestions(safeText)) {
+    if (!nextState.unconfirmedTopics.includes(topic)) {
+      nextState.unconfirmedTopics.push(topic);
+    }
+  }
+
+  const citedDocs: VoiceKnowledgeDoc[] = [];
+  const pickDoc = (cat: VoiceKnowledgeDoc["category"]) => {
+    const d = options.approvedDocs.find((item) => item.category === cat);
+    if (d && !citedDocs.some((c) => c.id === d.id)) citedDocs.push(d);
+    return d;
+  };
+
+  const newlyAskedUnconfirmed = detectUnconfirmedQuestions(safeText);
+
+  // 4. 가격·재고·예약 가능 여부를 물었을 때: 추정 절대 거부 + 기억한 맥락 반영 + 요약·카톡 안내
+  if (newlyAskedUnconfirmed.length > 0) {
+    pickDoc("qualification");
+    if (nextState.recommendedBranch === "jayang") pickDoc("branch_jayang");
+    else if (nextState.recommendedBranch === "yongjeon") pickDoc("branch_yongjeon");
+
+    nextState.readyForHandoff = true;
+    const contextPrefixParts: string[] = [];
+    if (nextState.region) contextPrefixParts.push(nextState.region);
+    if (nextState.durationType) contextPrefixParts.push(nextState.durationType);
+    if (nextState.modelPref) contextPrefixParts.push(nextState.modelPref);
+    const rememberedText =
+      contextPrefixParts.length > 0
+        ? `말씀해 주신 ${contextPrefixParts.join(" · ")} 조건으로 기억해 두었습니다. `
+        : "";
+
+    const missingFollowUp =
+      !nextState.region || !nextState.durationType
+        ? " 추가로 운행하실 지역과 단기·장기 여부를 함께 말씀해 주시거나, 바로 아래 요약을 복사해 카카오톡 상담으로 문의하실 수 있습니다."
+        : " 화면에 정리된 상담 요약을 확인·복사해 카카오톡 1:1 상담창에 붙여넣으시면 담당자가 정확한 개별 견적과 재고를 안내해 드립니다.";
+
+    return {
+      replyKo:
+        contactNotice +
+        rememberedText +
+        `${newlyAskedUnconfirmed.join(" 및 ")}에 대해서는 확인된 안내가 없어 임의로 가격이나 재고, 예약 가능 여부를 안내드리지 않습니다.` +
+        missingFollowUp,
+      state: nextState,
+      summaryText: buildRentCustomerSummary(nextState),
+      handoffRecommended: true,
+      contactAttemptBlocked,
+      citedDocIds: citedDocs.map((d) => d.id),
+    };
+  }
+
+  // 5. 필수 맥락 슬롯 되묻기 (지역 / 단기·장기)
+  if (!nextState.region && !nextState.durationType) {
+    pickDoc("duration_options");
+    return {
+      replyKo:
+        contactNotice +
+        "배달용 오토바이 렌트 문의시군요. 어느 지역에서 운행하실 예정이신가요? 그리고 단기 렌트와 장기 렌트·리스 중 어떤 쪽을 찾으시는지 말씀해 주세요.",
+      state: nextState,
+      summaryText: buildRentCustomerSummary(nextState),
+      handoffRecommended: false,
+      contactAttemptBlocked,
+      citedDocIds: citedDocs.map((d) => d.id),
+    };
+  }
+
+  if (nextState.region && !nextState.durationType) {
+    pickDoc("duration_options");
+    return {
+      replyKo:
+        contactNotice +
+        `${nextState.region} 운행 예정으로 기억했습니다. 이용 기간은 일·월 단위 단기 렌트와 장기 렌트·리스 중 어떤 쪽을 찾으시나요?`,
+      state: nextState,
+      summaryText: buildRentCustomerSummary(nextState),
+      handoffRecommended: false,
+      contactAttemptBlocked,
+      citedDocIds: citedDocs.map((d) => d.id),
+    };
+  }
+
+  if (!nextState.region && nextState.durationType) {
+    pickDoc("duration_options");
+    return {
+      replyKo:
+        contactNotice +
+        `${nextState.durationType} 희망으로 기억했습니다. 주로 어느 지역(예: 대전 동구, 서구, 유성구 등)에서 운행하실 예정이신가요?`,
+      state: nextState,
+      summaryText: buildRentCustomerSummary(nextState),
+      handoffRecommended: false,
+      contactAttemptBlocked,
+      citedDocIds: citedDocs.map((d) => d.id),
+    };
+  }
+
+  // 6. 지역 + 단기/장기가 모두 채워진 상태: 승인 자료만 근거로 안내 & 기종 확인 또는 카톡 연결
+  const durDoc = pickDoc("duration_options");
+  const modelDoc = pickDoc("models");
+  const branchDoc =
+    nextState.recommendedBranch === "jayang"
+      ? pickDoc("branch_jayang")
+      : nextState.recommendedBranch === "yongjeon"
+        ? pickDoc("branch_yongjeon")
+        : null;
+  const qualDoc = pickDoc("qualification");
+
+  if (!nextState.modelPref) {
+    const branchSentence = branchDoc
+      ? branchDoc.summaryKo
+      : "대전 동구 자양센터와 용전센터 직영 두 곳에서 방문 상담 및 출고 안내를 지원합니다.";
+    const modelSentence = modelDoc
+      ? modelDoc.summaryKo
+      : "전기 오토바이(고고로)와 내연기관(혼다 PCX·야마하 NMAX) 상담이 가능합니다.";
+    return {
+      replyKo:
+        contactNotice +
+        `${nextState.region} · ${nextState.durationType} 조건으로 확인했습니다. ${branchSentence} ${modelSentence} 전기 오토바이와 내연기관 중 선호하시는 기종이 있으신가요?`,
+      state: nextState,
+      summaryText: buildRentCustomerSummary(nextState),
+      handoffRecommended: false,
+      contactAttemptBlocked,
+      citedDocIds: citedDocs.map((d) => d.id),
+    };
+  }
+
+  // 7. 지역 + 기간 + 관심 기종까지 모두 확인된 경우: 확인된 사실 요약 + 개별 견적은 카톡 안내
+  nextState.readyForHandoff = true;
+  const qualSentence = qualDoc
+    ? qualDoc.summaryKo
+    : "운전면허 및 보험 조건에 따라 최종 계약 조건이 달라집니다.";
+  const durSentence = durDoc ? ` (${durDoc.summaryKo})` : "";
+
+  return {
+    replyKo:
+      contactNotice +
+      `${nextState.region} · ${nextState.durationType} · ${nextState.modelPref} 희망으로 모두 정리했습니다. ` +
+      `${branchDisplayKo(nextState.recommendedBranch)}에서 상담이 가능하며, ${qualSentence}${durSentence} ` +
+      "개별 견적과 실시간 재고는 음성 상담에서 추정하지 않으므로, 화면의 상담 요약을 복사해 카카오톡 1:1 상담으로 연결해 주세요.",
+    state: nextState,
+    summaryText: buildRentCustomerSummary(nextState),
+    handoffRecommended: true,
+    contactAttemptBlocked,
+    citedDocIds: citedDocs.map((d) => d.id),
+  };
+}
