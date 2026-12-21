@@ -197,7 +197,7 @@ document.addEventListener('click',function(e){
     <button type="button">라이더 꿀팁</button>
   </div>
   <div class="cw-in"><input id="cwInput" type="text" maxlength="500" placeholder="궁금한 점을 입력하세요" autocomplete="off"><button id="cwSend" type="button">전송</button></div>
-  <div class="cw-note">AI 안내는 참고용입니다 · 주민등록번호·계좌번호는 입력하지 마세요<br>대화는 상담 품질 개선을 위해 저장되며 답변 생성을 위해 AI 처리 위탁사로 전송됩니다 · <a href="/privacy" target="_blank" rel="noopener" style="color:#5a6b8c;text-decoration:underline">개인정보 처리방침</a> · 개인 사안은 042-672-0901</div>
+  <div class="cw-note">AI 안내는 참고용입니다 · 주민등록번호·계좌번호는 입력하지 마세요<br>텍스트 대화는 품질 개선을 위해 저장(90일 후 파기)되며 AI 위탁사(Anthropic·Google)로 전송됩니다 · 음성상담은 원음·전문 무저장 · <a href="/privacy" target="_blank" rel="noopener" style="color:#5a6b8c;text-decoration:underline">개인정보 처리방침</a></div>
 </div>
 <script>
 (function(){
@@ -260,7 +260,7 @@ document.addEventListener('click',function(e){
     if(flow!=='confirm')return;
     flow='sending';
     var tp=typing();
-    fetch('/api/apply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({website:'',name:pend.name,phone:pend.phone,source:'AI챗봇'})})
+    fetch('/api/apply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({website:'',name:pend.name,phone:pend.phone,source:'AI챗봇',privacyConsent:true})})
       .then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j};});})
       .then(function(o){tp.remove();flow=null;
         var d=new Date(),pad=function(n){return(n<10?'0':'')+n};

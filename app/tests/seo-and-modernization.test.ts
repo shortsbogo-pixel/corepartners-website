@@ -86,6 +86,20 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
     }
     const privacyHtml = fs.readFileSync(path.join(SITE_DIR, "privacy.html"), "utf8");
     expect(privacyHtml).toContain("Cloudflare, Inc.");
+    expect(privacyHtml).toContain("Anthropic PBC");
+    expect(privacyHtml).toContain("Google LLC");
+    expect(privacyHtml).toContain("AI 음성상담");
+    expect(privacyHtml).toContain("1833-6972");
+    expect(privacyHtml).toContain("2026. 12. 22");
+
+    const homeHtml = fs.readFileSync(path.join(SITE_DIR, "home.html"), "utf8");
+    const coupangHtml = fs.readFileSync(path.join(SITE_DIR, "coupang.html"), "utf8");
+    const applyTs = fs.readFileSync(path.join(APP_DIR, "src", "routes", "api", "apply.ts"), "utf8");
+    expect(homeHtml).toContain('id="inqConsent"');
+    expect(homeHtml).toContain('id="inqConsentBox"');
+    expect(coupangHtml).toContain('id="riderConsent"');
+    expect(coupangHtml).toContain('id="riderConsentBox"');
+    expect(applyTs).toContain("consent_required");
 
     const secHeaders = fs.readFileSync(
       path.join(APP_DIR, "src", "lib", "security-headers.server.ts"),

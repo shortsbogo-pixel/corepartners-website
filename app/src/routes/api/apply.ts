@@ -30,6 +30,9 @@ export const Route = createFileRoute("/api/apply")({
         if (!name || !phone) {
           return Response.json({ ok: false, code: "missing" }, { status: 400 });
         }
+        if (data.privacyConsent !== true) {
+          return Response.json({ ok: false, code: "consent_required" }, { status: 400 });
+        }
         const digits = phone.replace(/\D/g, "");
         if (digits.length < 9 || digits.length > 11) {
           return Response.json({ ok: false, code: "bad_phone" }, { status: 400 });

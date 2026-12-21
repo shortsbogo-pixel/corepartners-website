@@ -469,9 +469,22 @@
           </select>
         </div>
         <div class="ifield"><label>내용 (선택)</label><textarea name="message" placeholder="문의하실 내용을 적어주세요" maxlength="500"></textarea></div>
+        <div class="ifield" style="margin-bottom:12px">
+          <div style="display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--txt2)">
+            <input type="checkbox" id="inqConsent" name="privacyConsent" style="width:16px;height:16px;margin-top:2px;flex:none;accent-color:var(--navy)">
+            <label for="inqConsent" style="margin:0;font-weight:700;cursor:pointer">[필수] 개인정보 수집·이용에 동의합니다. <button type="button" id="inqConsentToggle" style="background:none;border:0;padding:0;color:var(--blue,#2563EB);text-decoration:underline;font-weight:700;cursor:pointer;font-size:12.5px">[전문보기]</button></label>
+          </div>
+          <div id="inqConsentBox" style="display:none;margin-top:8px;padding:10px 12px;border:1px solid var(--line,#dce4f0);border-radius:8px;background:#f8fafc;font-size:12px;line-height:1.6;color:var(--txt2)">
+            <b>[개인정보 수집·이용 안내]</b><br>
+            · 수집·이용 목적: 가맹점·라이더·오토바이센터 상담 접수 및 회신<br>
+            · 수집 항목: [필수] 이름(또는 상호), 연락처 / [선택] 문의 유형, 문의 내용<br>
+            · 보유·이용 기간: 접수일로부터 최대 1년 (삭제 요청 시 지체 없이 파기)<br>
+            · 동의 거부 권리: 동의를 거부할 수 있으나, 거부 시 온라인 문의 접수가 제한됩니다. (전화 042-672-0901 가능)
+          </div>
+        </div>
         <button type="submit" class="isubmit" id="inqBtn">문의 남기기</button>
         <div class="iformerr" id="inqErr">전송에 실패했습니다. 잠시 후 다시 시도하거나 전화로 문의해 주세요.</div>
-        <div class="iformnote">남겨주신 정보(이름·연락처)는 문의 응대 목적으로만 이용됩니다 · <a href="/privacy" style="color:var(--mut);text-decoration:underline">개인정보 처리방침</a></div>
+        <div class="iformnote">자세한 내용은 <a href="/privacy" target="_blank" rel="noopener" style="color:var(--mut);text-decoration:underline">개인정보 처리방침</a>에서 확인하실 수 있습니다.</div>
       </form>
     </div>
     <div class="iformok" id="inqOk">
@@ -543,15 +556,18 @@ document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
 (function(){
   var form=document.getElementById('inqForm');
   if(!form)return;
+  var cToggle=document.getElementById('inqConsentToggle'),cBox=document.getElementById('inqConsentBox'),cChk=document.getElementById('inqConsent');
+  if(cToggle&&cBox){cToggle.addEventListener('click',function(){cBox.style.display=cBox.style.display==='none'?'block':'none';});}
   form.addEventListener('submit',function(e){
     e.preventDefault();
     var btn=document.getElementById('inqBtn');
     var err=document.getElementById('inqErr');
     err.style.display='none';
-    var data={website:(form.website?form.website.value:''),name:form.name.value.trim(),phone:form.phone.value.trim(),area:form.type.value,bike:'-',message:form.message.value.trim(),source:'홈-문의'};
-    if(!data.name||!data.phone){var digits=(data.phone||'').replace(/[^0-9]/g,'');
+    var data={website:(form.website?form.website.value:''),name:form.name.value.trim(),phone:form.phone.value.trim(),area:form.type.value,bike:'-',message:form.message.value.trim(),source:'홈-문의',privacyConsent:Boolean(cChk&&cChk.checked)};
+    var digits=(data.phone||'').replace(/[^0-9]/g,'');
     if(!data.name||!data.phone){err.textContent='이름과 연락처를 입력해 주세요.';err.style.display='block';return;}
-    if(digits.length<9||digits.length>11){err.textContent='연락처를 정확히 입력해 주세요. (예: 010-1234-5678)';err.style.display='block';return;}}
+    if(digits.length<9||digits.length>11){err.textContent='연락처를 정확히 입력해 주세요. (예: 010-1234-5678)';err.style.display='block';return;}
+    if(!data.privacyConsent){err.textContent='개인정보 수집·이용에 동의해 주세요.';err.style.display='block';return;}
     btn.disabled=true;btn.textContent='전송 중…';
     fetch('/api/apply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
       .then(function(r){return r.json().catch(function(){return{ok:false}})})
@@ -563,7 +579,7 @@ document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
           var d=new Date(),pad=function(n){return (n<10?'0':'')+n};
           var el=document.getElementById('inqDone'); if(el) el.innerHTML='<b>'+pad(d.getMonth()+1)+'.'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes())+' 접수 완료</b> · ';
           document.getElementById('inquiry').scrollIntoView({behavior:'smooth',block:'center'});
-        }else if(res&&res.code==='dup'){btn.disabled=false;btn.textContent='문의 남기기';err.textContent='이미 접수된 연락처입니다. 담당자가 순차적으로 연락드립니다 · 급하시면 042-672-0901';err.style.display='block';}else{throw new Error('fail')}
+        }else if(res&&res.code==='consent_required'){btn.disabled=false;btn.textContent='문의 남기기';err.textContent='개인정보 수집·이용에 동의해 주세요.';err.style.display='block';}else if(res&&res.code==='dup'){btn.disabled=false;btn.textContent='문의 남기기';err.textContent='이미 접수된 연락처입니다. 담당자가 순차적으로 연락드립니다 · 급하시면 042-672-0901';err.style.display='block';}else{throw new Error('fail')}
       })
       .catch(function(){btn.disabled=false;btn.textContent='문의 남기기';err.textContent='전송에 실패했습니다. 잠시 후 다시 시도하거나 전화로 문의해 주세요.';err.style.display='block';});
   });
@@ -602,7 +618,7 @@ document.addEventListener('click',function(e){
     <button type="button">라이더 꿀팁</button>
   </div>
   <div class="cw-in"><input id="cwInput" type="text" maxlength="500" placeholder="궁금한 점을 입력하세요" autocomplete="off"><button id="cwSend" type="button">전송</button></div>
-  <div class="cw-note">AI 안내는 참고용입니다 · 주민등록번호·계좌번호는 입력하지 마세요<br>대화는 상담 품질 개선을 위해 저장되며 답변 생성을 위해 AI 처리 위탁사로 전송됩니다 · <a href="/privacy" target="_blank" rel="noopener" style="color:#5a6b8c;text-decoration:underline">개인정보 처리방침</a> · 개인 사안은 042-672-0901</div>
+  <div class="cw-note">AI 안내는 참고용입니다 · 주민등록번호·계좌번호는 입력하지 마세요<br>텍스트 대화는 품질 개선을 위해 저장(90일 후 파기)되며 AI 위탁사(Anthropic·Google)로 전송됩니다 · 음성상담은 원음·전문 무저장 · <a href="/privacy" target="_blank" rel="noopener" style="color:#5a6b8c;text-decoration:underline">개인정보 처리방침</a></div>
 </div>
 <script>
 (function(){
@@ -665,7 +681,7 @@ document.addEventListener('click',function(e){
     if(flow!=='confirm')return;
     flow='sending';
     var tp=typing();
-    fetch('/api/apply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({website:'',name:pend.name,phone:pend.phone,source:'AI챗봇'})})
+    fetch('/api/apply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({website:'',name:pend.name,phone:pend.phone,source:'AI챗봇',privacyConsent:true})})
       .then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j};});})
       .then(function(o){tp.remove();flow=null;
         var d=new Date(),pad=function(n){return(n<10?'0':'')+n};
