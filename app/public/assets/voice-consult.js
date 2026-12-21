@@ -716,7 +716,7 @@
       diag.liveWsConnected = true;
       startMicPcmStreamingToWs(activeStream, ws);
       var nextOpenTxt = (currentStatus && currentStatus.schedule && currentStatus.schedule.nextOpenLabelKo) || "다음 영업일 영업 시작 시";
-      // 첫 인사를 Gemini Live 한국어 HD 네이티브 음성으로 즉시 발화 요청 (근무시간 외 + 익일/긴급 후속 조치 포함)
+      // 첫 인사를 Gemini Live 한국어 HD 네이티브 음성으로 즉시 발화 요청 (렌트 선질문 금지 + 열린 인사말 끝맺음)
       ws.send(
         JSON.stringify({
           clientContent: {
@@ -728,7 +728,9 @@
                     text:
                       "현재 근무시간 외 음성 상담 연결이 시작되었습니다. 다음 담당자 상담은 " +
                       nextOpenTxt +
-                      "부터입니다. 코아파트너스 AI 음성 상담임을 짧게 소개하고, 지금 렌트 문의를 남겨주시면 다음 영업 시작 시 담당자가 우선 안내해 드릴 수 있으며 긴급 사고·고장 시에는 119·112나 보험사 긴급출동을 먼저 이용하시도록 안내한 뒤, 어느 지역에서 단기와 장기 중 어떤 렌트를 찾으시는지 자연스러운 한국어 구어체로 짧게(2문장 이내) 먼저 인사해 주세요."
+                      "부터입니다. 첫 인사에서는 절대 렌트 지역이나 단기·장기 여부를 먼저 묻지 마세요. 다음 문장 흐름 그대로 자연스러운 한국어 구어체로 인사해 주세요: '안녕하세요, 코아파트너스 AI 음성 상담입니다. 지금 남겨주시면 " +
+                      nextOpenTxt +
+                      "에 담당자가 우선 안내해 드리고, 긴급 사고나 고장 시엔 119·112나 보험사로 먼저 안전을 확보해 주세요. 궁금하신점을 말씀해주세요!'"
                   }
                 ]
               }

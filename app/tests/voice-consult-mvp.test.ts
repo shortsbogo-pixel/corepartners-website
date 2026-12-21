@@ -232,6 +232,8 @@ describe("코아파트너스 한국어 AI 음성상담 MVP — 안전선 · 근�
     };
     expect(startBody.ok).toBe(true);
     expect(startBody.greetingKo).toContain("AI");
+    expect(startBody.greetingKo).toContain("궁금하신점을 말씀해주세요!");
+    expect(startBody.greetingKo).not.toContain("어느 지역에서");
     expect(startBody.aiDisclosureKo).toContain("AI 응대 고지");
 
     const askTurn = async (utterance: string) => {
@@ -628,6 +630,8 @@ describe("코아파트너스 한국어 AI 음성상담 MVP — 안전선 · 근�
     expect(voiceJs).toContain("음성 중지");
     expect(voiceJs).toContain("cwVoiceSettingsDrawer");
     expect(voiceJs).toContain("cwVoiceSettingsToggle");
+    expect(voiceJs).toContain("궁금하신점을 말씀해주세요!");
+    expect(voiceJs).not.toContain("어느 지역에서 단기와 장기 중 어떤 렌트를 찾으시는지");
     expect(widgetCss).toContain("width:min(94vw,440px)");
     expect(widgetCss).toContain("height:min(84vh,680px)");
     // getUserMedia는 오직 startVoiceConsultation 클릭 핸들러 내부에 1회만 존재해야 함
@@ -677,6 +681,8 @@ describe("코아파트너스 한국어 AI 음성상담 MVP — 안전선 · 근�
     };
     expect(startBody.nextOpenLabelKo).toBe("내일(화) 10:30");
     expect(startBody.greetingKo).toContain("내일(화) 10:30");
+    expect(startBody.greetingKo).toContain("궁금하신점을 말씀해주세요!");
+    expect(startBody.greetingKo).not.toContain("어느 지역에서");
 
     const urgentRes = await handleVoiceConsultPost(
       new Request("http://127.0.0.1:4395/api/voice-consult", {

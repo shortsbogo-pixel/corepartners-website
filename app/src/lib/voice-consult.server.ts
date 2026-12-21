@@ -432,7 +432,7 @@ export async function handleVoiceConsultPost(
 
     const hasDocs = approvedDocs.length > 0;
     const greetingKo = hasDocs
-      ? `안녕하세요, 코아파트너스 AI 음성 상담 시범 서비스입니다. 현재는 근무시간 외이며 다음 담당자 상담은 ${schedule.nextOpenLabelKo}부터 시작됩니다. 배달용 오토바이 렌트 문의시라면 어느 지역에서, 단기와 장기 중 어떤 쪽을 찾으시는지 말씀해 주세요. (긴급 사고·고장은 119·112 및 보험사 긴급출동을 먼저 이용해 주세요.)`
+      ? `안녕하세요, 코아파트너스 AI 음성 상담입니다. 지금 남겨주시면 ${schedule.nextOpenLabelKo}에 담당자가 우선 안내해 드리고, 긴급 사고나 고장 시엔 119·112나 보험사로 먼저 안전을 확보해 주세요. 궁금하신점을 말씀해주세요!`
       : `안녕하세요, 코아파트너스 AI 음성 상담 시범 서비스입니다. 현재 승인된 유효 기간 내 확인된 안내가 없습니다. 카카오톡 1:1 상담에 문의 내용을 남겨두시면 ${schedule.nextOpenLabelKo} 영업 시작 후 담당자가 순차적으로 안내해 드립니다.`;
 
     return Response.json(
