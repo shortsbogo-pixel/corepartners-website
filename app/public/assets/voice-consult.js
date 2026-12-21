@@ -401,6 +401,11 @@
 
   function renderOrUpdateGuideCard(data) {
     if (!msgs) return;
+    var isVoiceOpen = Boolean(data && data.schedule && data.schedule.voiceOpen);
+    if (!isVoiceOpen) {
+      if (guideCardEl) guideCardEl.style.display = "none";
+      return;
+    }
     var nextLabel = (data && data.schedule && data.schedule.nextOpenLabelKo) || "다음 영업일 영업 시작 시";
     if (!guideCardEl) {
       guideCardEl = document.createElement("div");
@@ -441,11 +446,17 @@
         qWrap.appendChild(btn);
       });
 
+      var chat24Note = document.createElement("div");
+      chat24Note.style.cssText = "font-size:11px;color:#0369a1;font-weight:700;padding-top:2px";
+      chat24Note.textContent = "💬 아래 채팅 입력창·질문 칩 AI 질문답변(수익·미션·렌트·서류·꿀팁)은 업무시간 외 24시간 언제든 정상 이용 가능합니다.";
+
       guideCardEl.appendChild(aiSec);
       guideCardEl.appendChild(humanSec);
       guideCardEl.appendChild(qWrap);
+      guideCardEl.appendChild(chat24Note);
       msgs.insertBefore(guideCardEl, msgs.firstChild);
     }
+    guideCardEl.style.display = "flex";
     var hTitle = guideCardEl.querySelector("#cwVoiceHumanTitle");
     if (hTitle) {
       hTitle.textContent = "📞 상담원 통화(042-672-0901) · 카톡 해결 (" + nextLabel + "~)";
@@ -1025,7 +1036,7 @@
     if (!sch.voiceOpen) {
       prioRowEl.style.display = "flex";
       if (followUpEl) followUpEl.style.display = "none";
-      if (miniTextEl) miniTextEl.textContent = "근무시간 · 전화·카카오톡 우선 운영";
+      if (miniTextEl) miniTextEl.textContent = "근무시간 · AI 질문답변 상시 가능 (음성안내는 근무시간 외)";
       askBtnEl.disabled = true;
       askBtnEl.classList.add("is-closed");
       askBtnEl.textContent = "말로 물어보기 (출근 전·퇴근 후·휴일 운영)";

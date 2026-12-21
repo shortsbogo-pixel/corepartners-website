@@ -580,3 +580,97 @@ export async function dispatchAnthropicChatWithFallback(opts: {
   }
   return null;
 }
+
+export const GEMINI_CHAT_MODELS = ["gemini-2.5-flash", "gemini-3.8-flash"] as const;
+
+export function parseGeminiSseLine(line: string): { textDelta?: string; stop?: boolean } | null {
+  const trimmed = line.trim();
+  if (!trimmed.startsWith("data:")) return null;
+  const payload = trimmed.slice(5).trim();
+  if (!payload || payload === "[DONE]") return null;
+  try {
+    const parsed = JSON.parse(payload) as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string }> };
+        finishReason?: string;
+      }>;
+    };
+    const cand = parsed.candidates?.[0];
+    const textDelta = (cand?.content?.parts ?? [])
+      .map((p) => (typeof p.text === "string" ? p.text : ""))
+      .join("");
+    if (textDelta) return { textDelta };
+    if (cand?.finishReason === "STOP") return { stop: true };
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+/**
+ * 24시간 상시 AI 텍스트 질문답변용 Gemini Flash 업스트림 호출기.
+ * Anthropic 키가 없는 로컬/시험 환경이나 폴백 시에도 동일한 8대 민감 개인정보 마스킹과 지식 프롬프트로
+ * 업무시간 중·업무시간 외 구분 없이 정상 질문·답변을 제공한다.
+ */
+export async function dispatchGeminiChatWithFallback(opts: {
+  apiKey: string;
+  models?: readonly string[];
+  system: ChatSystemBlock[];
+  messages: ChatTurnMessage[];
+  stream: boolean;
+  handshakeTimeoutMs?: number;
+  fetchImpl?: typeof fetch;
+}): Promise<AnthropicUpstreamResult | null> {
+  const fetchFn = opts.fetchImpl ?? fetch;
+  const timeoutMs = opts.handshakeTimeoutMs ?? 12_000;
+  const cleanKey = opts.apiKey.replace(/^\uFEFF/, "").trim().replace(/^["']|["']$/g, "").trim();
+  if (!cleanKey) return null;
+
+  const models = opts.models ?? GEMINI_CHAT_MODELS;
+  const safeMessages = opts.messages.map((m) => ({
+    role: m.role === "assistant" ? "model" : "user",
+    parts: [{ text: maskSensitiveForChat(m.content) }],
+  }));
+  const systemText = [
+    ...opts.system.map((b) => b.text),
+    "## 24시간 상시 질문답변 원칙\n텍스트 AI 질문답변은 업무시간 중이든 업무시간 외(야간·주말·공휴일)이든 24시간 언제나 위 지식 범위 내 질문에 거절 없이 먼저 충실하고 친절하게 답변할 것. 전화 통화가 필요한 개인 사안일 때만 대표번호(042-672-0901)와 함께 업무시간 외에는 온라인 지원({{APPLY}})이나 카카오톡에 남겨두면 다음 영업시간에 순차 연락드린다고 덧붙일 것.",
+  ].join("\n\n");
+
+  for (const model of models) {
+    const controller = new AbortController();
+    const handshakeTimer = setTimeout(() => controller.abort(), timeoutMs);
+    const endpoint = opts.stream
+      ? `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`
+      : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    try {
+      const res = await fetchFn(endpoint, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-goog-api-key": cleanKey,
+        },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemText }] },
+          contents: safeMessages,
+          generationConfig: {
+            maxOutputTokens: MAX_TOKENS,
+            temperature: 0.35,
+            thinkingConfig: { thinkingBudget: 0 },
+          },
+        }),
+        signal: controller.signal,
+      });
+      if (res.ok && (!opts.stream || res.body)) {
+        return { res, model, controller, handshakeTimer };
+      }
+      clearTimeout(handshakeTimer);
+      console.warn("gemini chat upstream fallback", model, res.status);
+    } catch (err) {
+      clearTimeout(handshakeTimer);
+      const name = err instanceof Error ? err.name : "error";
+      console.warn("gemini chat upstream fallback", model, name);
+    }
+  }
+  return null;
+}
+

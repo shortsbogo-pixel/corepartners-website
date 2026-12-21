@@ -61,7 +61,12 @@ function detectCounselorOrScopeQuestion(text: string): boolean {
   return /(상담원|상담사|사람이랑|직접\s*통화|전화\s*연결|전화\s*통화|뭘\s*물어|무슨\s*질문|어떤\s*안내|해결할\s*수|가능\s*업무)/.test(text);
 }
 
-function detectFriendlyFaqTopic(text: string): "duration_compare" | "model_compare" | "preparation" | "center_location" | null {
+function detectFriendlyFaqTopic(
+  text: string,
+): "duration_compare" | "model_compare" | "preparation" | "center_location" | "general_rider_faq" | null {
+  if (/(정산일|정산\s*주기|언제\s*정산|배민플러스|바로고|꼬르륵|파트너십|영업시간|몇\s*시까지|휴무일)/.test(text)) {
+    return "general_rider_faq";
+  }
   if (/(준비물|서류|면허|챙겨|절차|어떻게\s*진행)/.test(text)) return "preparation";
   if (/(위치|주소|어디로\s*가|센터\s*어디|방문\s*안내|찾아가)/.test(text)) return "center_location";
   if (/(비교|장단점|기종\s*추천|뭐가\s*나아|뭐\s*타는|고고로.*pcx|전기.*내연|전기.*휘발유|pcx.*nmax)/i.test(text)) return "model_compare";
@@ -341,6 +346,24 @@ export function processRentVoiceTurn(options: {
       !nextState.region || !nextState.durationType
         ? " 혹시 주로 운행하실 지역과 단기·장기 중 어느 쪽을 생각하시는지 알려주시면 더 딱 맞게 정리해 드릴게요!"
         : ` 궁금한 점이 더 없으시면 화면 아래 [상담 요약 복사]를 눌러 카카오톡에 남겨두시면 ${nextOpen} 영업 시작 시 담당자가 정확한 견적과 재고를 안내해 드립니다.`;
+
+    if (faqTopic === "general_rider_faq") {
+      const g = pickDoc("general_faq");
+      return {
+        replyKo:
+          contactNotice +
+          "업무시간 외에도 확인된 기본 안내를 바로 말씀드릴게요! " +
+          (g
+            ? g.summaryKo
+            : "쿠팡이츠플러스는 수~화 수행분을 금요일에 정산하며, 코아파트너스는 4대 배달대행 파트너십과 자양·용전 직영 오토바이센터(주 6일 10:00~18:00, 일요일 휴무)를 운영합니다.") +
+          ` 세부 미션 금액이나 개인별 계약 조건은 카카오톡에 남겨두시면 ${nextOpen} 영업 시작 후 담당자가 정확히 안내해 드립니다.`,
+        state: nextState,
+        summaryText: buildRentCustomerSummary(nextState, nextOpen),
+        handoffRecommended: false,
+        contactAttemptBlocked,
+        citedDocIds: citedDocs.map((x) => x.id),
+      };
+    }
 
     if (faqTopic === "duration_compare") {
       const d = pickDoc("duration_options");

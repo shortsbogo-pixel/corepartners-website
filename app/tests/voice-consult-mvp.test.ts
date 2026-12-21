@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
+import {
+  buildChatSystemBlocks,
+  dispatchGeminiChatWithFallback,
+  parseGeminiSseLine,
+} from "../src/lib/chatbot.server";
 import { applySecurityHeaders } from "../src/lib/security-headers.server";
 import {
   DEFAULT_GEMINI_LIVE_MODEL,
@@ -306,10 +311,10 @@ describe("코아파트너스 한국어 AI 음성상담 MVP — 안전선 · 근�
     const env = makeTrialEnv();
     const holidayIso = "2026-12-25T11:00:00+09:00";
 
-    // 승인 문서 필터링 단위 검증 (만료·초안 문서 자동 제외: 총 9건 중 승인 7건)
-    expect(MOCK_RENT_KNOWLEDGE_DOCS.length).toBe(9);
+    // 승인 문서 필터링 단위 검증 (만료·초안 문서 자동 제외: 총 10건 중 승인 8건)
+    expect(MOCK_RENT_KNOWLEDGE_DOCS.length).toBe(10);
     const filteredAll = selectApprovedRentDocs({ kstDate: "2026-12-25", branch: "all" });
-    expect(filteredAll.length).toBe(7);
+    expect(filteredAll.length).toBe(8);
     expect(filteredAll.some((d) => d.id === "TRIAL-RENT-PRICE-EXPIRED")).toBe(false);
     expect(filteredAll.some((d) => d.id === "TRIAL-RENT-STOCK-DRAFT")).toBe(false);
 
@@ -768,5 +773,72 @@ describe("코아파트너스 한국어 AI 음성상담 MVP — 안전선 · 근�
     expect(voiceJs).toContain("cwVoiceGuideCard");
     expect(voiceJs).toContain("AI 음성으로 지금 바로 쉽게 답변해 드려요");
     expect(voiceJs).toContain("상담원 통화(042-672-0901)");
+  });
+
+  test("9. 24시간 상시 AI 질문답변 — 업무시간 외에도 Gemini 텍스트 챗봇(PII 마스킹·SSE)과 일반 공개 FAQ가 정상 답변한다", async () => {
+    // (A) Gemini SSE 라인 파서 검증
+    expect(
+      parseGeminiSseLine(
+        'data: {"candidates":[{"content":{"parts":[{"text":"수~화 수행분은 금요일 정산입니다."}],"role":"model"}}]}',
+      ),
+    ).toEqual({ textDelta: "수~화 수행분은 금요일 정산입니다." });
+    expect(parseGeminiSseLine('data: {"candidates":[{"finishReason":"STOP"}]}')).toEqual({ stop: true });
+    expect(parseGeminiSseLine("data: [DONE]")).toBeNull();
+
+    // (B) dispatchGeminiChatWithFallback이 8대 민감 개인정보를 마스킹하고 24시간 질문답변 지침을 포함하는지 검증
+    let capturedBody = "";
+    const res = await dispatchGeminiChatWithFallback({
+      apiKey: "SYNTHETIC_GEMINI_CHAT_KEY",
+      models: ["gemini-2.5-flash"],
+      system: buildChatSystemBlocks({
+        missionKnowledge: "테스트 미션",
+        promoMeta: null,
+        pagePath: "/",
+      }),
+      messages: [
+        { role: "user", content: "저는 김민수입니다. 010-1234-5678로 연락 주세요. 밤에도 정산일 물어볼 수 있나요?" },
+      ],
+      stream: false,
+      fetchImpl: (async (_url: RequestInfo | URL, init?: RequestInit) => {
+        capturedBody = String(init?.body ?? "");
+        return Response.json({
+          candidates: [{ content: { parts: [{ text: "수~화 수행분은 금요일 정산입니다." }] } }],
+        });
+      }) as typeof fetch,
+    });
+    expect(res).not.toBeNull();
+    if (res) clearTimeout(res.handshakeTimer);
+    expect(capturedBody).not.toContain("김민수");
+    expect(capturedBody).not.toContain("010-1234-5678");
+    expect(capturedBody).toContain("24시간 상시 질문답변 원칙");
+
+    // (C) 업무시간 외 음성 대화에서도 정산일·4대 플랫폼·영업시간 같은 일반 공개 FAQ가 정상 답변되는지 확인
+    const env = makeTrialEnv();
+    const afterWorkIso = "2026-12-21T19:30:00+09:00";
+    const startRes = await handleVoiceConsultPost(
+      new Request("http://127.0.0.1:4395/api/voice-consult", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-voice-test-now": afterWorkIso },
+        body: JSON.stringify({ action: "start", branch: "hq" }),
+      }),
+      env,
+    );
+    const { sessionId } = (await startRes.json()) as { sessionId: string };
+    const faqRes = await handleVoiceConsultPost(
+      new Request("http://127.0.0.1:4395/api/voice-consult", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-voice-test-now": afterWorkIso },
+        body: JSON.stringify({
+          action: "turn",
+          sessionId,
+          utterance: "쿠팡이츠플러스 정산일이 언제고 배민플러스랑 센터 영업시간도 알려주세요",
+        }),
+      }),
+      env,
+    );
+    const faqJson = (await faqRes.json()) as { replyKo: string };
+    expect(faqJson.replyKo).toContain("금요일");
+    expect(faqJson.replyKo).toContain("배민플러스");
+    expect(faqJson.replyKo).toContain("10:00~18:00");
   });
 });

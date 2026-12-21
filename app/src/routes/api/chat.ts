@@ -4,8 +4,10 @@ import {
   buildChatSystemBlocks,
   type ChatTurnMessage,
   dispatchAnthropicChatWithFallback,
+  dispatchGeminiChatWithFallback,
   maskSensitiveForChat,
   parseAnthropicSseLine,
+  parseGeminiSseLine,
   prepareSafeChatMessages,
   sanitizePagePath,
   selectChatModelRoute,
@@ -124,16 +126,24 @@ async function log(session: string, role: string, topic: string, flagged: number
   }
 }
 
+function cleanSecret(raw?: string): string {
+  return (raw ?? "").replace(/^\uFEFF/, "").trim().replace(/^["']|["']$/g, "").trim();
+}
+
 export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
       GET: async () => {
-        const env = bindings() as unknown as { ANTHROPIC_API_KEY?: string };
-        return Response.json({ enabled: Boolean(env.ANTHROPIC_API_KEY) });
+        const env = bindings() as unknown as { ANTHROPIC_API_KEY?: string; GEMINI_API_KEY?: string };
+        return Response.json({
+          enabled: Boolean(cleanSecret(env.ANTHROPIC_API_KEY) || cleanSecret(env.GEMINI_API_KEY)),
+        });
       },
       POST: async ({ request }) => {
-        const env = bindings() as unknown as { ANTHROPIC_API_KEY?: string };
-        if (!env.ANTHROPIC_API_KEY) {
+        const env = bindings() as unknown as { ANTHROPIC_API_KEY?: string; GEMINI_API_KEY?: string };
+        const anthropicKey = cleanSecret(env.ANTHROPIC_API_KEY);
+        const geminiKey = cleanSecret(env.GEMINI_API_KEY);
+        if (!anthropicKey && !geminiKey) {
           return Response.json(
             { reply: "상담봇 준비 중입니다. 042-672-0901로 문의해 주세요." },
             { status: 503 },
@@ -199,14 +209,28 @@ export const Route = createFileRoute("/api/chat")({
           pagePath,
         });
 
-        const upstream = await dispatchAnthropicChatWithFallback({
-          apiKey: env.ANTHROPIC_API_KEY,
-          models: route.models,
-          system: systemBlocks,
-          messages: safeMessages,
-          stream: wantStream,
-          handshakeTimeoutMs: HANDSHAKE_TIMEOUT_MS,
-        });
+        let provider: "anthropic" | "gemini" = "anthropic";
+        let upstream = anthropicKey
+          ? await dispatchAnthropicChatWithFallback({
+              apiKey: anthropicKey,
+              models: route.models,
+              system: systemBlocks,
+              messages: safeMessages,
+              stream: wantStream,
+              handshakeTimeoutMs: HANDSHAKE_TIMEOUT_MS,
+            })
+          : null;
+
+        if (!upstream && geminiKey) {
+          provider = "gemini";
+          upstream = await dispatchGeminiChatWithFallback({
+            apiKey: geminiKey,
+            system: systemBlocks,
+            messages: safeMessages,
+            stream: wantStream,
+            handshakeTimeoutMs: HANDSHAKE_TIMEOUT_MS,
+          });
+        }
 
         if (!upstream) {
           return Response.json({ reply: FALLBACK_ERROR_REPLY });
@@ -214,21 +238,32 @@ export const Route = createFileRoute("/api/chat")({
 
         if (!wantStream) {
           try {
-            const data = (await upstream.res.json()) as {
-              content?: Array<{ type: string; text?: string }>;
-            };
-            const reply =
-              (data.content ?? [])
+            let reply = "";
+            if (provider === "gemini") {
+              const gData = (await upstream.res.json()) as {
+                candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+              };
+              reply = (gData.candidates?.[0]?.content?.parts ?? [])
+                .map((p) => (typeof p.text === "string" ? p.text : ""))
+                .join("\n")
+                .trim();
+            } else {
+              const data = (await upstream.res.json()) as {
+                content?: Array<{ type: string; text?: string }>;
+              };
+              reply = (data.content ?? [])
                 .filter((c) => c.type === "text" && c.text)
                 .map((c) => c.text)
                 .join("\n")
-                .trim() || "죄송해요, 다시 한 번 여쭤봐 주시겠어요?";
-            const clean = stripChatMarkdown(reply);
+                .trim();
+            }
+            const safeReply = reply || "죄송해요, 다시 한 번 여쭤봐 주시겠어요?";
+            const clean = stripChatMarkdown(safeReply);
             await log(
               session,
               "assistant",
               topic,
-              isFlaggedReply(reply),
+              isFlaggedReply(safeReply),
               clean.replace(/\{\{(APPLY|CALL)\}\}/g, ""),
             );
             return Response.json(
@@ -237,6 +272,7 @@ export const Route = createFileRoute("/api/chat")({
                 headers: {
                   "X-Chat-Model": upstream.model,
                   "X-Chat-Tier": route.tier,
+                  "X-Chat-Provider": provider,
                 },
               },
             );
@@ -259,6 +295,7 @@ export const Route = createFileRoute("/api/chat")({
         let streamTimer: ReturnType<typeof setTimeout> | null = null;
         let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
 
+        const parseSseLine = provider === "gemini" ? parseGeminiSseLine : parseAnthropicSseLine;
         const stream = new ReadableStream<Uint8Array>({
           async start(controller) {
             streamTimer = setTimeout(() => upstream.controller.abort(), STREAM_TIMEOUT_MS);
@@ -274,7 +311,7 @@ export const Route = createFileRoute("/api/chat")({
                 const lines = lineBuf.split(/\r?\n/);
                 lineBuf = lines.pop() ?? "";
                 for (const line of lines) {
-                  const ev = parseAnthropicSseLine(line);
+                  const ev = parseSseLine(line);
                   if (!ev) continue;
                   if (ev.textDelta) {
                     fullRaw += ev.textDelta;
@@ -290,7 +327,7 @@ export const Route = createFileRoute("/api/chat")({
               }
               lineBuf += decoder.decode();
               if (lineBuf.trim()) {
-                const tail = parseAnthropicSseLine(lineBuf);
+                const tail = parseSseLine(lineBuf);
                 if (tail?.textDelta) {
                   fullRaw += tail.textDelta;
                   controller.enqueue(
