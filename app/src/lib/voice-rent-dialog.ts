@@ -57,6 +57,18 @@ function detectPersonalContactAttempt(rawText: string): boolean {
   return false;
 }
 
+function detectCounselorOrScopeQuestion(text: string): boolean {
+  return /(상담원|상담사|사람이랑|직접\s*통화|전화\s*연결|전화\s*통화|뭘\s*물어|무슨\s*질문|어떤\s*안내|해결할\s*수|가능\s*업무)/.test(text);
+}
+
+function detectFriendlyFaqTopic(text: string): "duration_compare" | "model_compare" | "preparation" | "center_location" | null {
+  if (/(준비물|서류|면허|챙겨|절차|어떻게\s*진행)/.test(text)) return "preparation";
+  if (/(위치|주소|어디로\s*가|센터\s*어디|방문\s*안내|찾아가)/.test(text)) return "center_location";
+  if (/(비교|장단점|기종\s*추천|뭐가\s*나아|뭐\s*타는|고고로.*pcx|전기.*내연|전기.*휘발유|pcx.*nmax)/i.test(text)) return "model_compare";
+  if (/(차이|뭐가\s*좋|초보|단기랑\s*장기|렌트랑\s*리스|단기\s*vs\s*장기|어떤\s*방식)/i.test(text)) return "duration_compare";
+  return null;
+}
+
 function detectUrgentSituation(text: string): boolean {
   return /(긴급|급해|급합|지금\s*당장|사고\s*났|접촉\s*사고|넘어졌|견인|시동\s*안|퍼졌|멈췄|펑크|응급)/.test(text);
 }
@@ -222,14 +234,33 @@ export function processRentVoiceTurn(options: {
     };
   }
 
-  // 2. 이번 MVP 범위 밖 주제(정비 진단·보험 과실·미션·가맹·중고) 확인 + 익일 후속 조치 안내
+  // 2. 상담원 통화 연결 요청 또는 AI 답변 가능 범위 질문 시: AI 즉시 답변 vs 상담원 통화 해결 업무를 명확히 구분해 안내
+  if (detectCounselorOrScopeQuestion(safeText)) {
+    const scopeDoc = options.approvedDocs.find((d) => d.category === "scope_guide");
+    return {
+      replyKo:
+        contactNotice +
+        `현재는 상담원 통화 시간이 마감된 상태이며, 직접 통화는 ${nextOpen}부터 대표전화 042-672-0901로 연결됩니다. ` +
+        "지금 AI 음성에서는 ① 단기·장기(리스) 쉬운 비교, ② 전기(고고로) vs 내연(PCX·NMAX) 추천, ③ 자양·용전 센터 위치와 방문 준비물, ④ 야간 긴급 초동 대처를 바로 쉽게 안내해 드립니다. " +
+        `반면 연령·보험별 확정 요금과 보증금, 실시간 출고 재고, 예약·계약 확정, 수리·사고 과실 처리는 담당 상담원 통화나 카카오톡 확인으로 해결해 드리니, 화면의 [상담 요약 복사]를 눌러 카카오톡에 남겨두시면 ${nextOpen}에 가장 먼저 회신받으실 수 있어요. 통화 전이라도 기종 비교나 단기·장기 차이부터 쉽게 설명해 드릴까요?`,
+      state: nextState,
+      summaryText: buildRentCustomerSummary(nextState, nextOpen),
+      handoffRecommended: true,
+      contactAttemptBlocked,
+      citedDocIds: scopeDoc ? [scopeDoc.id] : [],
+    };
+  }
+
+  // 2-B. 이번 MVP 범위 밖 주제(정비 진단·보험 과실·미션·가맹·중고) 확인 + 상담원 통화/익일 대안 안내
   const outOfScope = detectOutOfScopeTopic(safeText);
   if (outOfScope) {
     nextState.readyForHandoff = true;
     return {
       replyKo:
         contactNotice +
-        `현재 AI 음성 상담 시범 서비스는 오토바이 렌트·리스 기본 문의만 안내하고 있습니다. 말씀하신 '${outOfScope}' 사안은 담당자가 직접 판단해 안내해 드리므로, 카카오톡 1:1 상담에 내용을 남겨두시면 ${nextOpen} 영업 시작 후 순차적으로 안내해 드립니다. (긴급 사고·고장은 119·112 및 보험사 긴급출동을 먼저 이용해 주세요.)`,
+        `말씀하신 '${outOfScope}' 사안은 담당 상담원이 직접 판단해 해결해 드리는 업무입니다. ` +
+        `카카오톡 1:1 상담에 내용을 남겨두시거나 ${nextOpen} 영업 시작 후 대표전화 042-672-0901로 전화 주시면 담당자가 바로 안내해 드립니다. ` +
+        `(긴급 사고·고장은 119·112 및 보험사 긴급출동을 먼저 이용해 주세요.)`,
       state: nextState,
       summaryText: buildRentCustomerSummary(nextState, nextOpen),
       handoffRecommended: true,
@@ -301,6 +332,85 @@ export function processRentVoiceTurn(options: {
       contactAttemptBlocked,
       citedDocIds: citedDocs.map((d) => d.id),
     };
+  }
+
+  // 4-B. 응답 가능한 주제(단기/장기 비교, 전기/내연 비교, 준비물/절차, 센터 위치) 질문 시 쉽고 친절하게 즉시 설명
+  const faqTopic = detectFriendlyFaqTopic(safeText);
+  if (faqTopic) {
+    const followUpPrompt =
+      !nextState.region || !nextState.durationType
+        ? " 혹시 주로 운행하실 지역과 단기·장기 중 어느 쪽을 생각하시는지 알려주시면 더 딱 맞게 정리해 드릴게요!"
+        : ` 궁금한 점이 더 없으시면 화면 아래 [상담 요약 복사]를 눌러 카카오톡에 남겨두시면 ${nextOpen} 영업 시작 시 담당자가 정확한 견적과 재고를 안내해 드립니다.`;
+
+    if (faqTopic === "duration_compare") {
+      const d = pickDoc("duration_options");
+      return {
+        replyKo:
+          contactNotice +
+          "쉽게 비교해 드릴게요! " +
+          (d ? d.summaryKo : "단기 렌트는 하루나 한 달처럼 가볍게 시작하기 좋고, 장기 렌트·리스는 전업으로 오래 타실 때 월 부담을 줄이기 좋습니다.") +
+          " 처음 배달을 시작하신다면 단기로 먼저 적응해 보시거나, 바로 전업으로 달리실 계획이라면 장기 리스 상담을 많이 선택하세요." +
+          followUpPrompt,
+        state: nextState,
+        summaryText: buildRentCustomerSummary(nextState, nextOpen),
+        handoffRecommended: false,
+        contactAttemptBlocked,
+        citedDocIds: citedDocs.map((x) => x.id),
+      };
+    }
+
+    if (faqTopic === "model_compare") {
+      const m = pickDoc("models");
+      return {
+        replyKo:
+          contactNotice +
+          "주행 스타일에 따라 쉽게 고르실 수 있어요! " +
+          (m ? m.summaryKo : "고고로 전기 오토바이는 배터리 교환식이라 기름값 부담이 적고 조용하며, 혼다 PCX는 연비와 승차감이 편하고, 야마하 NMAX는 ABS 제동력이 든든합니다.") +
+          " 유지비 절감과 조용한 주행이면 고고로 전기, 주유 편의성과 장거리 안정감이면 PCX나 NMAX를 추천드려요." +
+          followUpPrompt,
+        state: nextState,
+        summaryText: buildRentCustomerSummary(nextState, nextOpen),
+        handoffRecommended: false,
+        contactAttemptBlocked,
+        citedDocIds: citedDocs.map((x) => x.id),
+      };
+    }
+
+    if (faqTopic === "preparation") {
+      const p = pickDoc("preparation");
+      const q = pickDoc("qualification");
+      return {
+        replyKo:
+          contactNotice +
+          "준비물은 어렵지 않아요! " +
+          (p ? p.summaryKo : "본인 운전면허증을 챙겨 방문하시면 상담부터 출고 점검까지 순서대로 안내해 드립니다.") +
+          (q ? ` 참고로 ${q.summaryKo}` : "") +
+          followUpPrompt,
+        state: nextState,
+        summaryText: buildRentCustomerSummary(nextState, nextOpen),
+        handoffRecommended: false,
+        contactAttemptBlocked,
+        citedDocIds: citedDocs.map((x) => x.id),
+      };
+    }
+
+    if (faqTopic === "center_location") {
+      const bj = pickDoc("branch_jayang");
+      const by = pickDoc("branch_yongjeon");
+      return {
+        replyKo:
+          contactNotice +
+          "대전 직영 오토바이센터는 두 곳이라 가까운 곳으로 편하게 오시면 됩니다. " +
+          `${bj ? bj.summaryKo : "코아바이크 자양센터(대전 동구 백룡로22번길 3)"} 그리고 ${by ? by.summaryKo : "진바이크 용전센터(대전 동구 홍도로 68)"} ` +
+          `방문 전 카카오톡에 상담 요약을 남겨두시면 ${nextOpen} 이후 대기 없이 빠르게 안내받으실 수 있어요.` +
+          followUpPrompt,
+        state: nextState,
+        summaryText: buildRentCustomerSummary(nextState, nextOpen),
+        handoffRecommended: false,
+        contactAttemptBlocked,
+        citedDocIds: citedDocs.map((x) => x.id),
+      };
+    }
   }
 
   // 5. 필수 맥락 슬롯 되묻기 (지역 / 단기·장기)

@@ -17,6 +17,7 @@ import {
   buildGeminiRentSystemInstruction,
   type DocFixtureMode,
   selectApprovedRentDocs,
+  VOICE_SERVICE_GUIDE,
 } from "./voice-knowledge";
 import {
   createInitialRentState,
@@ -278,6 +279,7 @@ export async function handleVoiceConsultGet(
         connectedFlow: "rent_inquiry_only",
         excludedFlows: ["정비 접수·진단", "라이더 모집·최신 미션", "부품·중고", "가맹 입점", "사고 접수·보험 과실"],
       },
+      serviceGuide: VOICE_SERVICE_GUIDE,
     },
     { headers },
   );

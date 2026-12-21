@@ -33,6 +33,7 @@
   var currentStatus = null;
   var summaryBoxEl = null;
   var summaryPreEl = null;
+  var guideCardEl = null;
   var copyFeedbackTimer = null;
 
   var liveUserBubble = null;
@@ -369,6 +370,86 @@
         }
       })
       .catch(function () {});
+  }
+
+  var QUICK_VOICE_TOPICS = [
+    {
+      label: "단기 vs 장기 쉬운 비교",
+      utterance: "단기 렌트랑 장기 리스 차이가 뭐예요? 초보한테 뭐가 좋아요?",
+      previewKo:
+        "쉽게 비교해 드릴게요!\n· 단기 렌트: 하루나 한 달처럼 가볍게 체험하거나 잠깐 일할 때 부담 없이 시작하기 좋아요.\n· 장기 렌트·리스: 전업으로 꾸준히 달리실 때 월 부담을 줄이고 한 대를 내 차처럼 안정적으로 쓰기 좋습니다.\n\n🎙️ 아래 '말로 물어보기'를 누르시면 음성으로도 이어서 편하게 상담하실 수 있어요!"
+    },
+    {
+      label: "전기(고고로) vs PCX·NMAX",
+      utterance: "고고로 전기 오토바이랑 혼다 PCX, 야마하 NMAX 비교해 주세요",
+      previewKo:
+        "운행 스타일에 따라 고르시면 쉬워요!\n· 고고로(전기): 기름값 걱정 없이 스테이션에서 배터리를 1분 만에 교체해 바로 달리고 조용해요.\n· 혼다 PCX(내연): 연비가 좋고 승차감이 편해 배달 기사님들이 가장 많이 타는 대표 모델이에요.\n· 야마하 NMAX(내연): 브레이크 미끄러짐을 막아주는 ABS가 기본이라 빗길·언덕길 제동이 든든합니다.\n\n🎙️ 아래 '말로 물어보기'를 누르시면 음성으로도 자세히 추천해 드릴게요!"
+    },
+    {
+      label: "방문 준비물·센터 위치",
+      utterance: "방문할 때 준비물이랑 대전 센터 위치 알려주세요",
+      previewKo:
+        "방문 준비와 위치 안내예요!\n· 준비물: 본인 운전면허증(원동기 또는 2종 소형·보통 면허 확인용)만 챙겨 오시면 순서대로 쉽게 안내해 드려요.\n· 코아바이크 자양센터: 대전 동구 백룡로22번길 3 (동구·중구 추천)\n· 진바이크 용전센터: 대전 동구 홍도로 68 (용전동·서구·유성구 추천)\n\n🎙️ 방문 전 카카오톡에 상담 요약을 남겨두시면 대기 없이 빠르게 안내받으실 수 있어요!"
+    },
+    {
+      label: "상담원 통화 가능 업무",
+      utterance: "상담원이랑 통화해서 해결하는 일과 AI 음성 안내 차이를 알려주세요",
+      previewKo:
+        "두 가지를 쉽게 구분해 드릴게요!\n· 🟢 AI 음성 즉시 답변: 단기·장기 비교, 고고로·PCX·NMAX 추천, 센터 위치·준비물, 야간 사고·고장 초동 대처\n· 📞 상담원 통화(042-672-0901) · 카톡 해결: 개인 연령·보험별 확정 요금·보증금, 실시간 출고 재고·예약 확정, 정비 수리 견적·사고 과실 협의·대차 배정\n\n💡 상담원 확인이 필요한 일은 요약 복사 후 카카오톡에 남겨두시면 다음 영업 시작 시 가장 먼저 연락드려요!"
+    }
+  ];
+
+  function renderOrUpdateGuideCard(data) {
+    if (!msgs) return;
+    var nextLabel = (data && data.schedule && data.schedule.nextOpenLabelKo) || "다음 영업일 영업 시작 시";
+    if (!guideCardEl) {
+      guideCardEl = document.createElement("div");
+      guideCardEl.className = "cw-vguide";
+      guideCardEl.id = "cwVoiceGuideCard";
+
+      var aiSec = document.createElement("div");
+      aiSec.className = "cw-vguide-sec ai";
+      aiSec.innerHTML =
+        "<b>🟢 AI 음성으로 지금 바로 쉽게 답변해 드려요</b>" +
+        "<p>단기·장기(리스) 쉬운 비교 · 전기(고고로) vs 내연(PCX·NMAX) 추천 · 자양/용전 센터 위치·준비물 · 야간 사고/고장 초동 대처</p>";
+
+      var humanSec = document.createElement("div");
+      humanSec.className = "cw-vguide-sec human";
+      var humanTitle = document.createElement("b");
+      humanTitle.id = "cwVoiceHumanTitle";
+      var humanDesc = document.createElement("p");
+      humanDesc.textContent =
+        "연령·보험별 확정 요금·보증금 · 실시간 출고 재고/예약 확정 · 정비 견적/사고 과실·대차 배정 (요약 복사 후 카톡 남기시면 영업 시작 시 우선 해결)";
+      humanSec.appendChild(humanTitle);
+      humanSec.appendChild(humanDesc);
+
+      var qWrap = document.createElement("div");
+      qWrap.className = "cw-vqchips";
+      qWrap.id = "cwVoiceQuickTopics";
+      QUICK_VOICE_TOPICS.forEach(function (item) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = item.label;
+        btn.addEventListener("click", function () {
+          if (activeSessionId) {
+            sendVoiceUtterance(item.utterance);
+          } else {
+            appendBubble("me", item.label);
+            appendBubble("bot", item.previewKo);
+          }
+        });
+        qWrap.appendChild(btn);
+      });
+
+      guideCardEl.appendChild(aiSec);
+      guideCardEl.appendChild(humanSec);
+      guideCardEl.appendChild(qWrap);
+      msgs.insertBefore(guideCardEl, msgs.firstChild);
+    }
+    var hTitle = guideCardEl.querySelector("#cwVoiceHumanTitle");
+    if (hTitle) {
+      hTitle.textContent = "📞 상담원 통화(042-672-0901) · 카톡 해결 (" + nextLabel + "~)";
+    }
   }
 
   function formatMmSs(sec) {
@@ -970,6 +1051,7 @@
         ? (isLiveGeminiMode() ? "Gemini Live 한국어 HD 통화 중 (" + selectedVoice + ")" : "AI 음성 상담 진행 중 (최대 3분)")
         : "말로 물어보기 (렌트 문의 시범)";
     }
+    renderOrUpdateGuideCard(data);
     syncMiniBadge();
   }
 

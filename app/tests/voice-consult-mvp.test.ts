@@ -306,10 +306,10 @@ describe("코아파트너스 한국어 AI 음성상담 MVP — 안전선 · 근�
     const env = makeTrialEnv();
     const holidayIso = "2026-12-25T11:00:00+09:00";
 
-    // 승인 문서 필터링 단위 검증 (만료·초안 문서 자동 제외)
-    expect(MOCK_RENT_KNOWLEDGE_DOCS.length).toBe(7);
+    // 승인 문서 필터링 단위 검증 (만료·초안 문서 자동 제외: 총 9건 중 승인 7건)
+    expect(MOCK_RENT_KNOWLEDGE_DOCS.length).toBe(9);
     const filteredAll = selectApprovedRentDocs({ kstDate: "2026-12-25", branch: "all" });
-    expect(filteredAll.length).toBe(5);
+    expect(filteredAll.length).toBe(7);
     expect(filteredAll.some((d) => d.id === "TRIAL-RENT-PRICE-EXPIRED")).toBe(false);
     expect(filteredAll.some((d) => d.id === "TRIAL-RENT-STOCK-DRAFT")).toBe(false);
 
@@ -705,5 +705,68 @@ describe("코아파트너스 한국어 AI 음성상담 MVP — 안전선 · 근�
     expect(sysPrompt).toContain("119·112");
     expect(sysPrompt).toContain("보험사 긴급출동");
     expect(sysPrompt).toContain("상담 요약 복사");
+  });
+
+  test("8. AI 음성 즉시 답변 vs 상담원 통화 해결 업무 구분 및 쉬운 친절 안내(단기·장기, 고고로·PCX·NMAX, 준비물)를 검증한다", async () => {
+    const env = makeTrialEnv();
+    const afterWorkIso = "2026-12-21T19:30:00+09:00";
+
+    // (A) GET 상태 응답에 AI 즉시 안내 vs 상담원 통화 해결 가이드 포함 확인
+    const getRes = await handleVoiceConsultGet(
+      new Request(`http://127.0.0.1:4395/api/voice-consult?testNow=${encodeURIComponent(afterWorkIso)}`),
+      env,
+    );
+    const getJson = (await getRes.json()) as {
+      serviceGuide: { aiAnswerableTopics: string[]; counselorRequiredTasks: string[] };
+    };
+    expect(getJson.serviceGuide.aiAnswerableTopics.length).toBeGreaterThanOrEqual(4);
+    expect(getJson.serviceGuide.counselorRequiredTasks.length).toBeGreaterThanOrEqual(3);
+
+    // (B) 상담원 통화 연결 요청 시 구분 안내 + 다음 통화 시각(042-672-0901) 확인
+    const startRes = await handleVoiceConsultPost(
+      new Request("http://127.0.0.1:4395/api/voice-consult", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-voice-test-now": afterWorkIso },
+        body: JSON.stringify({ action: "start", branch: "hq" }),
+      }),
+      env,
+    );
+    const { sessionId } = (await startRes.json()) as { sessionId: string };
+
+    const ask = async (utterance: string) => {
+      const r = await handleVoiceConsultPost(
+        new Request("http://127.0.0.1:4395/api/voice-consult", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-voice-test-now": afterWorkIso },
+          body: JSON.stringify({ action: "turn", sessionId, utterance }),
+        }),
+        env,
+      );
+      return (await r.json()) as { replyKo: string };
+    };
+
+    const scopeReply = await ask("상담원이랑 직접 통화해서 해결하는 일이랑 AI 안내가 어떻게 달라요?");
+    expect(scopeReply.replyKo).toContain("내일(화) 10:30");
+    expect(scopeReply.replyKo).toContain("042-672-0901");
+    expect(scopeReply.replyKo).toContain("AI 음성에서는");
+    expect(scopeReply.replyKo).toContain("담당 상담원 통화");
+
+    const durReply = await ask("단기 렌트랑 장기 리스 차이가 뭐예요? 초보한테 뭐가 좋아요?");
+    expect(durReply.replyKo).toContain("쉽게 비교해 드릴게요");
+    expect(durReply.replyKo).toContain("단기 렌트");
+    expect(durReply.replyKo).toContain("장기 렌트·리스");
+
+    const modelReply = await ask("고고로 전기 오토바이랑 혼다 PCX, 야마하 NMAX 비교해 주세요");
+    expect(modelReply.replyKo).toContain("고고로");
+    expect(modelReply.replyKo).toContain("PCX");
+    expect(modelReply.replyKo).toContain("NMAX");
+
+    const prepReply = await ask("방문할 때 준비물이나 면허는 뭐 챙겨가면 돼요?");
+    expect(prepReply.replyKo).toContain("운전면허증");
+
+    const voiceJs = fs.readFileSync(path.join(APP_DIR, "public", "assets", "voice-consult.js"), "utf8");
+    expect(voiceJs).toContain("cwVoiceGuideCard");
+    expect(voiceJs).toContain("AI 음성으로 지금 바로 쉽게 답변해 드려요");
+    expect(voiceJs).toContain("상담원 통화(042-672-0901)");
   });
 });
