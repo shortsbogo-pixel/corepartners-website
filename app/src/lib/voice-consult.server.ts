@@ -29,6 +29,7 @@ import {
   evaluateVoiceSchedule,
   normalizeBranchId,
   parseOverridesJson,
+  resolveSchedulePolicy,
   type BranchId,
 } from "./voice-schedule";
 
@@ -43,10 +44,16 @@ export const DEFAULT_GEMINI_VOICE_NAME = "Kore";
 export const ALLOWED_GEMINI_VOICES = ["Kore", "Zephyr", "Aoede", "Orus", "Puck"] as const;
 export type GeminiVoiceName = (typeof ALLOWED_GEMINI_VOICES)[number];
 export const DEFAULT_TRIAL_MAX_SESSIONS = 30;
+export const DEFAULT_PUBLIC_DAILY_MAX_SESSIONS = 120;
+export const VOICE_IP_WINDOW_MS = 15 * 60 * 1000; // 15분 슬라이딩 윈도우
+export const VOICE_IP_MAX_STARTS = 6; // 공개 모드 IP당 15분 최대 6회 세션 시작
 
 export type VoiceEnv = AccessSettings & {
   HF_ENV?: string;
   VOICE_CONSULT_ENABLED?: string;
+  VOICE_PUBLIC_OPEN?: string;            // "1" 일 때 Same-Origin·IP 제한 하에 일반 방문객 정식 개방
+  VOICE_ALLOWED_HOSTS?: string;          // 콤마 구분 허용 호스트 (미설정 시 ADMIN_ALLOWED_HOSTS 또는 corepartners.kr)
+  VOICE_SCHEDULE_MODE?: string;          // "production" | "trial"
   VOICE_PROVIDER_MODE?: string;          // "mock" (기본) | "gemini-live"
   VOICE_LIVE_EGRESS_APPROVED?: string;   // "1" 일 때만 외부 Gemini 토큰 발급 호출 허용
   VOICE_GEMINI_MODEL?: string;           // 기본 "models/gemini-live-1"
@@ -59,6 +66,7 @@ export type VoiceEnv = AccessSettings & {
   VOICE_TEST_NOW?: string;               // 서버 고정 시험 시각 ISO
   VOICE_SCHEDULE_OVERRIDES_JSON?: string;
   VOICE_TRIAL_MAX_SESSIONS?: string;     // 시험 건수 한도 (절대 청구 상한 아님)
+  VOICE_DAILY_MAX_SESSIONS?: string;     // 공개 모드 일일 KST 세션 한도 (자정 자동 초기화 · 절대 청구 상한 아님)
 };
 
 type ActiveVoiceSession = {
@@ -82,6 +90,8 @@ export type AnonymousVoiceMetrics = {
 };
 
 const activeSessions = new Map<string, ActiveVoiceSession>();
+const ipStartTimestamps = new Map<string, number[]>();
+let publicDailyQuota = { kstDate: "", startedCount: 0 };
 
 const anonymousMetrics: AnonymousVoiceMetrics = {
   startedCount: 0,
@@ -96,6 +106,8 @@ const anonymousMetrics: AnonymousVoiceMetrics = {
 
 export function resetVoiceTrialStoreForTests(): void {
   activeSessions.clear();
+  ipStartTimestamps.clear();
+  publicDailyQuota = { kstDate: "", startedCount: 0 };
   anonymousMetrics.startedCount = 0;
   anonymousMetrics.completedCount = 0;
   anonymousMetrics.kakaoHandoffCount = 0;
@@ -147,6 +159,61 @@ export function resolveTrialMaxSessions(env: VoiceEnv): number {
   return Number.isFinite(n) && n >= 1 ? Math.floor(n) : DEFAULT_TRIAL_MAX_SESSIONS;
 }
 
+export function resolvePublicDailyMaxSessions(env: VoiceEnv): number {
+  const n = Number(env.VOICE_DAILY_MAX_SESSIONS ?? DEFAULT_PUBLIC_DAILY_MAX_SESSIONS);
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : DEFAULT_PUBLIC_DAILY_MAX_SESSIONS;
+}
+
+export function isVoicePublicOpen(env: VoiceEnv): boolean {
+  return env.VOICE_PUBLIC_OPEN === "1";
+}
+
+function resolveClientIp(request: Request): string {
+  const cfIp = (request.headers.get("cf-connecting-ip") ?? "").trim();
+  if (cfIp) return cfIp;
+  const xff = (request.headers.get("x-forwarded-for") ?? "").split(",")[0]?.trim();
+  return xff || "unknown";
+}
+
+function checkAndRecordIpStartRateLimit(ip: string, nowMs: number): boolean {
+  const cutoff = nowMs - VOICE_IP_WINDOW_MS;
+  const recent = (ipStartTimestamps.get(ip) ?? []).filter((ts) => ts > cutoff);
+  if (recent.length >= VOICE_IP_MAX_STARTS) {
+    ipStartTimestamps.set(ip, recent);
+    return true;
+  }
+  recent.push(nowMs);
+  ipStartTimestamps.set(ip, recent);
+  return false;
+}
+
+export function verifyPublicSameOrigin(request: Request, env: VoiceEnv): boolean {
+  const u = new URL(request.url);
+  const origin = (request.headers.get("origin") ?? "").trim().toLowerCase();
+
+  if (env.HF_ENV !== "production" && (u.hostname === "127.0.0.1" || u.hostname === "localhost")) {
+    const localOrigin = `${u.protocol}//${u.host}`.toLowerCase();
+    return request.method === "GET" || request.method === "HEAD" || origin === localOrigin;
+  }
+
+  if (u.protocol !== "https:") return false;
+  const hosts = (env.VOICE_ALLOWED_HOSTS ?? env.ADMIN_ALLOWED_HOSTS ?? "corepartners.kr,www.corepartners.kr")
+    .toLowerCase()
+    .split(",")
+    .map((h) => h.trim())
+    .filter(Boolean);
+  const forwardedHost = (request.headers.get("x-forwarded-host") ?? "").trim().toLowerCase();
+  const isTrustedProxyOrigin = /^[0-9a-f]+-corepartners\.shortsbogo\.workers\.dev$/.test(u.hostname);
+  const effectiveHost = hosts.includes(u.hostname)
+    ? u.hostname
+    : isTrustedProxyOrigin && hosts.includes(forwardedHost)
+      ? forwardedHost
+      : "";
+  if (!effectiveHost) return false;
+  const expectedOrigin = `https://${effectiveHost}`;
+  return request.method === "GET" || request.method === "HEAD" || origin === expectedOrigin;
+}
+
 export function resolveEffectiveNowMs(request: Request, env: VoiceEnv, realNowMs = Date.now()): number {
   // 운영 환경(production)에서는 테스트 시계를 절대 허용하지 않음
   if (env.HF_ENV === "production" || env.VOICE_ALLOW_TEST_CLOCK !== "1") {
@@ -179,7 +246,10 @@ export async function verifyVoiceTrialAuthorization(
   env: VoiceEnv,
   fetcher: typeof fetch = fetch,
   nowMs = Date.now(),
-): Promise<{ authorized: boolean; mode: "cloudflare_access" | "trial_token" | "local_loopback" | "denied" }> {
+): Promise<{
+  authorized: boolean;
+  mode: "cloudflare_access" | "trial_token" | "local_loopback" | "public_same_origin" | "denied";
+}> {
   if (!isVoiceFeatureEnabled(env)) {
     return { authorized: false, mode: "denied" };
   }
@@ -200,6 +270,11 @@ export async function verifyVoiceTrialAuthorization(
   const accessEmail = await adminIdentity(request, env, fetcher, nowMs);
   if (accessEmail) {
     return { authorized: true, mode: "cloudflare_access" };
+  }
+
+  // 정식 운영 일반 방문객 개방 모드: 반드시 신뢰 호스트 Same-Origin 검증 통과 시에만 허용
+  if (isVoicePublicOpen(env) && verifyPublicSameOrigin(request, env)) {
+    return { authorized: true, mode: "public_same_origin" };
   }
 
   // 로컬 루프백(127.0.0.1 / localhost) 비운영 시험 환경에 한해 명시적 로컬 스위치 허용
@@ -247,15 +322,23 @@ export async function handleVoiceConsultGet(
   const schedule = evaluateVoiceSchedule({
     nowMs,
     branch,
+    policy: resolveSchedulePolicy({ hfEnv: env.HF_ENV, scheduleMode: env.VOICE_SCHEDULE_MODE }),
     extraOverrides: parseOverridesJson(env.VOICE_SCHEDULE_OVERRIDES_JSON),
   });
   const providerMode = resolveProviderMode(env);
-  const maxSessions = resolveTrialMaxSessions(env);
-  const remainingTrialSessions = Math.max(0, maxSessions - anonymousMetrics.startedCount);
+  const publicMode = isVoicePublicOpen(env);
+  const maxSessions = publicMode ? resolvePublicDailyMaxSessions(env) : resolveTrialMaxSessions(env);
+  const startedForQuota = publicMode
+    ? publicDailyQuota.kstDate === schedule.kst.dateStr
+      ? publicDailyQuota.startedCount
+      : 0
+    : anonymousMetrics.startedCount;
+  const remainingTrialSessions = Math.max(0, maxSessions - startedForQuota);
 
   return Response.json(
     {
       featureEnabled: true,
+      publicMode,
       providerMode,
       configuredModel: resolveGeminiModelName(env),
       availableModels: ALLOWED_GEMINI_LIVE_MODELS,
@@ -265,7 +348,7 @@ export async function handleVoiceConsultGet(
       maxDurationSec: VOICE_MAX_DURATION_MS / 1000,
       trialQuota: {
         maxSessions,
-        startedSessions: anonymousMetrics.startedCount,
+        startedSessions: startedForQuota,
         remainingSessions: remainingTrialSessions,
         isHardBillingCap: false,
       },
@@ -373,6 +456,7 @@ export async function handleVoiceConsultPost(
   const schedule = evaluateVoiceSchedule({
     nowMs,
     branch,
+    policy: resolveSchedulePolicy({ hfEnv: env.HF_ENV, scheduleMode: env.VOICE_SCHEDULE_MODE }),
     extraOverrides: parseOverridesJson(env.VOICE_SCHEDULE_OVERRIDES_JSON),
   });
   if (!schedule.voiceOpen) {
@@ -390,18 +474,51 @@ export async function handleVoiceConsultPost(
 
   // 3. 세션 시작 (start)
   if (action === "start") {
-    const maxSessions = resolveTrialMaxSessions(env);
-    if (anonymousMetrics.startedCount >= maxSessions) {
-      anonymousMetrics.quotaRejectedCount += 1;
-      return Response.json(
-        {
-          ok: false,
-          code: "trial_quota_exceeded",
-          message: "시범 운영 음성 상담 이용 한도에 도달했습니다. 텍스트 상담 또는 카카오톡 1:1 상담을 이용해 주세요.",
-          kakaoUrl: KAKAO_CHAT_URL,
-        },
-        { status: 429, headers },
-      );
+    if (auth.mode === "public_same_origin") {
+      const clientIp = resolveClientIp(request);
+      if (checkAndRecordIpStartRateLimit(clientIp, nowMs)) {
+        anonymousMetrics.quotaRejectedCount += 1;
+        return Response.json(
+          {
+            ok: false,
+            code: "ip_rate_limited",
+            message: "짧은 시간에 음성 상담 요청이 반복되었습니다. 잠시 후 다시 시도하시거나 카카오톡 1:1 상담을 이용해 주세요.",
+            kakaoUrl: KAKAO_CHAT_URL,
+          },
+          { status: 429, headers },
+        );
+      }
+      if (publicDailyQuota.kstDate !== schedule.kst.dateStr) {
+        publicDailyQuota = { kstDate: schedule.kst.dateStr, startedCount: 0 };
+      }
+      const dailyMax = resolvePublicDailyMaxSessions(env);
+      if (publicDailyQuota.startedCount >= dailyMax) {
+        anonymousMetrics.quotaRejectedCount += 1;
+        return Response.json(
+          {
+            ok: false,
+            code: "daily_quota_exceeded",
+            message: "오늘 AI 음성 상담 이용 한도에 도달했습니다. 아래 텍스트 질문답변 또는 카카오톡 1:1 상담을 이용해 주세요.",
+            kakaoUrl: KAKAO_CHAT_URL,
+          },
+          { status: 429, headers },
+        );
+      }
+      publicDailyQuota.startedCount += 1;
+    } else {
+      const maxSessions = resolveTrialMaxSessions(env);
+      if (anonymousMetrics.startedCount >= maxSessions) {
+        anonymousMetrics.quotaRejectedCount += 1;
+        return Response.json(
+          {
+            ok: false,
+            code: "trial_quota_exceeded",
+            message: "시범 운영 음성 상담 이용 한도에 도달했습니다. 텍스트 상담 또는 카카오톡 1:1 상담을 이용해 주세요.",
+            kakaoUrl: KAKAO_CHAT_URL,
+          },
+          { status: 429, headers },
+        );
+      }
     }
 
     const fixtureFromHeader = resolveDocFixtureMode(request, env);

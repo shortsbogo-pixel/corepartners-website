@@ -55,7 +55,16 @@
     "ADMIN_ACCESS_EMAILS": "shortsbogo@gmail.com",
     "ADMIN_ALLOWED_HOSTS": "corepartners.kr,www.corepartners.kr",
     "ADMIN_ACCESS_LINK_ENABLED": "1",
-    "ADMIN_ACCESS_WRITES_ENABLED": "1"
+    "ADMIN_ACCESS_WRITES_ENABLED": "1",
+    // AI 음성상담 운영 스위치 — 승인 전 기본 OFF 유지 (승인 시 ENABLED/PUBLIC_OPEN/LIVE_EGRESS를 "1"로 전환)
+    "VOICE_CONSULT_ENABLED": "0",
+    "VOICE_PUBLIC_OPEN": "0",
+    "VOICE_SCHEDULE_MODE": "production",
+    "VOICE_PROVIDER_MODE": "gemini-live",
+    "VOICE_LIVE_EGRESS_APPROVED": "0",
+    "VOICE_GEMINI_MODEL": "models/gemini-live-1",
+    "VOICE_GEMINI_VOICE": "Kore",
+    "VOICE_DAILY_MAX_SESSIONS": "120"
   },
 
   // D1 — env.DB. Owner's own database, created 2026-08-05 in APAC.

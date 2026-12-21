@@ -19,9 +19,14 @@ import {
 import {
   buildGeminiRentSystemInstruction,
   MOCK_RENT_KNOWLEDGE_DOCS,
+  normalizeVoiceTranscriptNumbersKo,
   selectApprovedRentDocs,
 } from "../src/lib/voice-knowledge";
-import { evaluateVoiceSchedule, TRIAL_VOICE_SCHEDULE } from "../src/lib/voice-schedule";
+import {
+  evaluateVoiceSchedule,
+  PRODUCTION_VOICE_SCHEDULE,
+  TRIAL_VOICE_SCHEDULE,
+} from "../src/lib/voice-schedule";
 
 const APP_DIR = path.resolve(import.meta.dir, "..");
 const SITE_DIR = path.join(APP_DIR, "src", "site");
@@ -618,8 +623,8 @@ describe("코아파트너스 한국어 AI 음성상담 MVP — 안전선 · 근�
       expect(html).toContain('fetch(\'/api/chat\'');
       expect(html).toContain('href="tel:0426720901"');
       expect(html).toContain("https://pf.kakao.com/_lKDxnX/chat");
-      expect(html).toContain('/assets/site-widget.css?v=20261221v1');
-      expect(html).toContain('<script src="/assets/voice-consult.js?v=20261221v1" defer></script>');
+      expect(html).toContain('/assets/site-widget.css?v=20261221v2');
+      expect(html).toContain('<script src="/assets/voice-consult.js?v=20261221v2" defer></script>');
     }
 
     const voiceJs = fs.readFileSync(path.join(APP_DIR, "public", "assets", "voice-consult.js"), "utf8");
@@ -630,6 +635,7 @@ describe("코아파트너스 한국어 AI 음성상담 MVP — 안전선 · 근�
     expect(voiceJs).toContain("음성 중지");
     expect(voiceJs).toContain("cwVoiceSettingsDrawer");
     expect(voiceJs).toContain("cwVoiceSettingsToggle");
+    expect(voiceJs).toContain("normalizeVoiceBotTranscriptKo");
     expect(voiceJs).toContain("궁금하신점을 말씀해주세요!");
     expect(voiceJs).not.toContain("어느 지역에서 단기와 장기 중 어떤 렌트를 찾으시는지");
     expect(widgetCss).toContain("width:min(94vw,440px)");
@@ -846,5 +852,137 @@ describe("코아파트너스 한국어 AI 음성상담 MVP — 안전선 · 근�
     expect(faqJson.replyKo).toContain("금요일");
     expect(faqJson.replyKo).toContain("배민플러스");
     expect(faqJson.replyKo).toContain("10:00~18:00");
+  });
+
+  test("10. 정식 배포 준비 검수 — 119·112 음성 자막 숫자 정규화, 운영 시간표 분리, 공개 Same-Origin·IP 속도 제한, 지식 유효기간 연장을 검증한다", async () => {
+    // (A) 119·112 음성 전사 숫자 정규화 및 한국어 부사 '일일이' 보존 검증
+    expect(
+      normalizeVoiceTranscriptNumbersKo("긴급 사고나 고장 시엔 일일구·일일이나 보험사로 먼저 안전을 확보해 주세요."),
+    ).toBe("긴급 사고나 고장 시엔 119·112나 보험사로 먼저 안전을 확보해 주세요.");
+    expect(
+      normalizeVoiceTranscriptNumbersKo("혹시 긴급 사고나 고장 상황이라면 일일구, 일일이 또는 보험사로 먼저 연락해 주세요."),
+    ).toBe("혹시 긴급 사고나 고장 상황이라면 119, 112 또는 보험사로 먼저 연락해 주세요.");
+    expect(normalizeVoiceTranscriptNumbersKo("일일구나 일일이로 신고해 주세요.")).toBe("119나 112로 신고해 주세요.");
+    expect(normalizeVoiceTranscriptNumbersKo("실시간 재고를 일일이 확인해 드리기 어렵습니다.")).toBe(
+      "실시간 재고를 일일이 확인해 드리기 어렵습니다.",
+    );
+
+    // (B) 정식 운영 시간표(PRODUCTION_VOICE_SCHEDULE): 시험용 12/23 휴무 미적용 + 센터 토요일 10:00~18:00 일치
+    const prodDec23Day = evaluateVoiceSchedule({
+      nowMs: Date.parse("2026-12-23T14:00:00+09:00"),
+      branch: "hq",
+      policy: PRODUCTION_VOICE_SCHEDULE,
+    });
+    expect(prodDec23Day.scheduleSource).toBe("production_confirmed");
+    expect(prodDec23Day.voiceOpen).toBe(false);
+    expect(prodDec23Day.windowState).toBe("working_hours");
+    expect(prodDec23Day.configuredHoursLabelKo).toBe("10:30~18:00");
+
+    const prodSatOpen = evaluateVoiceSchedule({
+      nowMs: Date.parse("2026-12-26T17:30:00+09:00"),
+      branch: "jayang",
+      policy: PRODUCTION_VOICE_SCHEDULE,
+    });
+    expect(prodSatOpen.voiceOpen).toBe(false);
+    expect(prodSatOpen.configuredHoursLabelKo).toBe("10:00~18:00");
+
+    const prodSatClosed = evaluateVoiceSchedule({
+      nowMs: Date.parse("2026-12-26T18:01:00+09:00"),
+      branch: "jayang",
+      policy: PRODUCTION_VOICE_SCHEDULE,
+    });
+    expect(prodSatClosed.voiceOpen).toBe(true);
+    expect(prodSatClosed.windowState).toBe("after_work");
+
+    // (C) 승인 지식 문서 유효기간 연장 확인 (2028년에도 정상 조회, 만료/초안 문서는 계속 차단)
+    const futureDocs = selectApprovedRentDocs({ kstDate: "2028-06-15", branch: "all" });
+    expect(futureDocs.length).toBeGreaterThanOrEqual(8);
+    expect(futureDocs.some((d) => d.id === "TRIAL-RENT-PRICE-EXPIRED")).toBe(false);
+    expect(futureDocs.some((d) => d.id === "TRIAL-RENT-STOCK-DRAFT")).toBe(false);
+
+    // (D) 운영 공개 개방 모드(VOICE_PUBLIC_OPEN="1"): 신뢰 프록시 Same-Origin 통과, 외부 Origin 차단, IP 속도 제한(429)
+    const prodPublicEnv: VoiceEnv = {
+      HF_ENV: "production",
+      VOICE_CONSULT_ENABLED: "1",
+      VOICE_PUBLIC_OPEN: "1",
+      VOICE_SCHEDULE_MODE: "production",
+      VOICE_PROVIDER_MODE: "mock",
+      VOICE_LIVE_EGRESS_APPROVED: "0",
+      VOICE_DAILY_MAX_SESSIONS: "120",
+      ADMIN_ALLOWED_HOSTS: "corepartners.kr,www.corepartners.kr",
+    };
+    const offHoursProdMs = Date.parse("2026-12-21T20:00:00+09:00");
+
+    const prodGet = await handleVoiceConsultGet(
+      new Request("https://0076dc8f-corepartners.shortsbogo.workers.dev/api/voice-consult", {
+        headers: { "x-forwarded-host": "corepartners.kr" },
+      }),
+      prodPublicEnv,
+      offHoursProdMs,
+    );
+    const prodGetJson = (await prodGet.json()) as {
+      publicMode: boolean;
+      schedule: { scheduleSource: string; voiceOpen: boolean };
+    };
+    expect(prodGetJson.publicMode).toBe(true);
+    expect(prodGetJson.schedule.scheduleSource).toBe("production_confirmed");
+    expect(prodGetJson.schedule.voiceOpen).toBe(true);
+
+    // 타사 Origin 요청 차단(401)
+    const evilRes = await handleVoiceConsultPost(
+      new Request("https://0076dc8f-corepartners.shortsbogo.workers.dev/api/voice-consult", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-forwarded-host": "corepartners.kr",
+          origin: "https://attacker.example",
+          "cf-connecting-ip": "203.0.113.10",
+        },
+        body: JSON.stringify({ action: "start", branch: "hq" }),
+      }),
+      prodPublicEnv,
+      fetch,
+      offHoursProdMs,
+    );
+    expect(evilRes.status).toBe(401);
+
+    // 신뢰 프록시 + Same-Origin 요청 6회 허용, 7회째 IP Rate Limit(429) 차단
+    for (let i = 0; i < 6; i++) {
+      const okRes = await handleVoiceConsultPost(
+        new Request("https://0076dc8f-corepartners.shortsbogo.workers.dev/api/voice-consult", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-forwarded-host": "corepartners.kr",
+            origin: "https://corepartners.kr",
+            "cf-connecting-ip": "203.0.113.55",
+          },
+          body: JSON.stringify({ action: "start", branch: "hq" }),
+        }),
+        prodPublicEnv,
+        fetch,
+        offHoursProdMs + i * 1000,
+      );
+      expect(okRes.status).toBe(200);
+    }
+
+    const rateLimitedRes = await handleVoiceConsultPost(
+      new Request("https://0076dc8f-corepartners.shortsbogo.workers.dev/api/voice-consult", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-forwarded-host": "corepartners.kr",
+          origin: "https://corepartners.kr",
+          "cf-connecting-ip": "203.0.113.55",
+        },
+        body: JSON.stringify({ action: "start", branch: "hq" }),
+      }),
+      prodPublicEnv,
+      fetch,
+      offHoursProdMs + 7000,
+    );
+    expect(rateLimitedRes.status).toBe(429);
+    const rlBody = (await rateLimitedRes.json()) as { code: string };
+    expect(rlBody.code).toBe("ip_rate_limited");
   });
 });

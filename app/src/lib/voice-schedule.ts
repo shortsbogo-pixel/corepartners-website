@@ -19,7 +19,7 @@ export type DailyHours = {
 export type BranchScheduleConfig = {
   id: BranchId;
   label: string;
-  isTrialSchedule: true;
+  isTrialSchedule: boolean;
   /** 요일별 근무시간 (0=일, 1=월, ..., 6=토). null이면 정기 휴무일 */
   weekdayHours: Record<number, DailyHours | null>;
 };
@@ -32,9 +32,11 @@ export type ScheduleOverride = {
   hours?: DailyHours; // mode === "custom_hours" 일 때 유효
 };
 
+export type VoiceScheduleSource = "trial_schedule_only" | "production_confirmed";
+
 export type VoiceSchedulePolicy = {
   timezone: "Asia/Seoul";
-  scheduleSource: "trial_schedule_only";
+  scheduleSource: VoiceScheduleSource;
   branches: Record<BranchId, BranchScheduleConfig>;
   holidays: Record<string, string>; // "YYYY-MM-DD" -> 휴일명
   overrides: ScheduleOverride[];
@@ -59,7 +61,7 @@ export type VoiceWindowState =
 
 export type VoiceScheduleDecision = {
   timezone: "Asia/Seoul";
-  scheduleSource: "trial_schedule_only";
+  scheduleSource: VoiceScheduleSource;
   branch: BranchId;
   branchLabel: string;
   kst: KstTimeParts;
@@ -140,6 +142,95 @@ export const TRIAL_VOICE_SCHEDULE: VoiceSchedulePolicy = {
     },
   ],
 };
+
+/**
+ * 코아파트너스 공식 홈페이지 확인 기준 운영 시간표 (Asia/Seoul)
+ * - 대표상담(042-672-0901): 평일 10:30~18:00 (토·일·공휴일 휴무)
+ * - 직영 오토바이센터(자양·용전): 주 6일 월~토 10:00~18:00 (일·공휴일 휴무)
+ * - 가짜 시험용 임시 휴무 없음 (실제 임시 휴무는 VOICE_SCHEDULE_OVERRIDES_JSON으로 주입)
+ */
+export const PRODUCTION_VOICE_SCHEDULE: VoiceSchedulePolicy = {
+  timezone: "Asia/Seoul",
+  scheduleSource: "production_confirmed",
+  branches: {
+    hq: {
+      id: "hq",
+      label: "코아파트너스 대표상담",
+      isTrialSchedule: false,
+      weekdayHours: {
+        0: null,
+        1: { open: "10:30", close: "18:00" },
+        2: { open: "10:30", close: "18:00" },
+        3: { open: "10:30", close: "18:00" },
+        4: { open: "10:30", close: "18:00" },
+        5: { open: "10:30", close: "18:00" },
+        6: null,
+      },
+    },
+    jayang: {
+      id: "jayang",
+      label: "코아바이크 자양센터",
+      isTrialSchedule: false,
+      weekdayHours: {
+        0: null,
+        1: { open: "10:00", close: "18:00" },
+        2: { open: "10:00", close: "18:00" },
+        3: { open: "10:00", close: "18:00" },
+        4: { open: "10:00", close: "18:00" },
+        5: { open: "10:00", close: "18:00" },
+        6: { open: "10:00", close: "18:00" },
+      },
+    },
+    yongjeon: {
+      id: "yongjeon",
+      label: "진바이크 용전센터",
+      isTrialSchedule: false,
+      weekdayHours: {
+        0: null,
+        1: { open: "10:00", close: "18:00" },
+        2: { open: "10:00", close: "18:00" },
+        3: { open: "10:00", close: "18:00" },
+        4: { open: "10:00", close: "18:00" },
+        5: { open: "10:00", close: "18:00" },
+        6: { open: "10:00", close: "18:00" },
+      },
+    },
+  },
+  holidays: {
+    "2026-12-25": "성탄절",
+    "2027-01-01": "신정",
+    "2027-02-06": "설날 연휴",
+    "2027-02-07": "설날",
+    "2027-02-08": "설날 연휴",
+    "2027-02-09": "설날 대체공휴일",
+    "2027-03-01": "삼일절",
+    "2027-05-05": "어린이날",
+    "2027-05-13": "부처님오신날",
+    "2027-06-06": "현충일",
+    "2027-08-15": "광복절",
+    "2027-08-16": "광복절 대체공휴일",
+    "2027-09-14": "추석 연휴",
+    "2027-09-15": "추석",
+    "2027-09-16": "추석 연휴",
+    "2027-10-03": "개천절",
+    "2027-10-04": "개천절 대체공휴일",
+    "2027-10-09": "한글날",
+    "2027-10-11": "한글날 대체공휴일",
+    "2027-12-25": "성탄절",
+  },
+  overrides: [],
+};
+
+export function resolveSchedulePolicy(options?: {
+  hfEnv?: string;
+  scheduleMode?: string;
+}): VoiceSchedulePolicy {
+  const mode = (options?.scheduleMode ?? "").trim().toLowerCase();
+  if (mode === "production") return PRODUCTION_VOICE_SCHEDULE;
+  if (mode === "trial") return TRIAL_VOICE_SCHEDULE;
+  if (options?.hfEnv === "production") return PRODUCTION_VOICE_SCHEDULE;
+  return TRIAL_VOICE_SCHEDULE;
+}
 
 export function parseHhMmToMinutes(hhmm: string): number {
   const m = /^(\d{2}):(\d{2})$/.exec(hhmm.trim());
@@ -404,7 +495,10 @@ export function evaluateVoiceSchedule(options: {
 
   const openMin = parseHhMmToMinutes(dayHours.open);
   const closeMin = parseHhMmToMinutes(dayHours.close);
-  const hrsText = `${dayHours.open}~${dayHours.close} (시험용 기준)`;
+  const hrsText =
+    policy.scheduleSource === "production_confirmed"
+      ? `${dayHours.open}~${dayHours.close}`
+      : `${dayHours.open}~${dayHours.close} (시험용 기준)`;
 
   if (kst.minuteOfDay < openMin) {
     return {

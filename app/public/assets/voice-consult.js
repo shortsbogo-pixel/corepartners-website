@@ -69,6 +69,29 @@
     );
   }
 
+  function isPublicProductionMode() {
+    return Boolean(currentStatus && currentStatus.publicMode === true);
+  }
+
+  function idleAskBtnLabel() {
+    return isPublicProductionMode() ? "말로 물어보기" : "말로 물어보기 (렌트 문의 시범)";
+  }
+
+  // Gemini Live 한국어 음성 전사(outputAudioTranscription)가 119·112를 "일일구·일일이"로 표기하는 현상 보정
+  function normalizeVoiceBotTranscriptKo(raw) {
+    if (!raw) return "";
+    return String(raw)
+      .replace(/(?:119|일일구)(\s*(?:[,·ㆍ/]|및|와|과|나|이나|또는|\s)\s*)일일이/g, function (_m, sep) {
+        return "119" + sep + "112";
+      })
+      .replace(/일일이(\s*(?:[,·ㆍ/]|및|와|과|나|이나|또는)\s*)(?:119|일일구)/g, function (_m, sep) {
+        return "112" + sep + "119";
+      })
+      .replace(/일일구/g, "119")
+      .replace(/일일이(?=(?:나|에|로)\s*(?:보험사|신고|연락|전화|접수|경찰)|\s*(?:신고|긴급|경찰))/g, "112")
+      .replace(/공사이[\s-]*육칠이[\s-]*공구공일/g, "042-672-0901");
+  }
+
   function buildHeaders() {
     var h = { "Content-Type": "application/json" };
     if (testNowParam) h["x-voice-test-now"] = testNowParam;
@@ -596,7 +619,7 @@
     if (presetSelEl) presetSelEl.disabled = false;
     if (askBtnEl && currentStatus && currentStatus.schedule && currentStatus.schedule.voiceOpen) {
       askBtnEl.disabled = false;
-      askBtnEl.textContent = "말로 물어보기 (렌트 문의 시범)";
+      askBtnEl.textContent = idleAskBtnLabel();
     }
 
     if (sid) {
@@ -770,10 +793,11 @@
         liveUserTranscript = "";
       }
       liveBotTranscript += sc.outputTranscription.text;
+      var normalizedBotText = normalizeVoiceBotTranscriptKo(liveBotTranscript).trim();
       if (!liveBotBubble) {
-        liveBotBubble = appendBubble("bot", liveBotTranscript.trim());
+        liveBotBubble = appendBubble("bot", normalizedBotText);
       } else {
-        liveBotBubble.textContent = liveBotTranscript.trim();
+        liveBotBubble.textContent = normalizedBotText;
         msgs.scrollTop = msgs.scrollHeight;
       }
     }
@@ -939,7 +963,7 @@
           if (modelSelEl) modelSelEl.disabled = false;
           if (presetSelEl) presetSelEl.disabled = false;
           askBtnEl.disabled = !(currentStatus && currentStatus.schedule && currentStatus.schedule.voiceOpen);
-          askBtnEl.textContent = "말로 물어보기 (렌트 문의 시범)";
+          askBtnEl.textContent = idleAskBtnLabel();
           diag.lastEndReason = (res.body && res.body.code) || "start_rejected";
           appendBubble(
             "bot",
@@ -1009,7 +1033,7 @@
         if (presetSelEl) presetSelEl.disabled = false;
         if (askBtnEl && currentStatus && currentStatus.schedule && currentStatus.schedule.voiceOpen) {
           askBtnEl.disabled = false;
-          askBtnEl.textContent = "말로 물어보기 (렌트 문의 시범)";
+          askBtnEl.textContent = idleAskBtnLabel();
         }
         var isDenied = err && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError" || err.name === "SecurityError");
         diag.lastEndReason = isDenied ? "mic_permission_denied" : "mic_or_network_error";
@@ -1061,8 +1085,8 @@
       askBtnEl.disabled = Boolean(activeSessionId);
       askBtnEl.classList.remove("is-closed");
       askBtnEl.textContent = activeSessionId
-        ? (isLiveGeminiMode() ? "Gemini Live 한국어 HD 통화 중 (" + selectedVoice + ")" : "AI 음성 상담 진행 중 (최대 3분)")
-        : "말로 물어보기 (렌트 문의 시범)";
+        ? (isLiveGeminiMode() ? (isPublicProductionMode() ? "AI 음성 상담 통화 중" : "Gemini Live 한국어 HD 통화 중 (" + selectedVoice + ")") : "AI 음성 상담 진행 중 (최대 3분)")
+        : idleAskBtnLabel();
     }
     renderOrUpdateGuideCard(data);
     syncMiniBadge();
@@ -1092,9 +1116,11 @@
     var tag = document.createElement("span");
     tag.className = "cw-vtag";
     tag.textContent =
-      initialData.providerMode === "gemini-live" && initialData.liveEgressApproved
-        ? "Gemini Live 한국어 HD 음성 설정"
-        : "AI 음성상담 설정 (로컬 모의)";
+      initialData.publicMode === true
+        ? "AI 음성상담 목소리·지점 설정"
+        : initialData.providerMode === "gemini-live" && initialData.liveEgressApproved
+          ? "Gemini Live 한국어 HD 음성 설정"
+          : "AI 음성상담 설정 (로컬 모의)";
     var drawerCloseBtn = document.createElement("button");
     drawerCloseBtn.type = "button";
     drawerCloseBtn.className = "cw-vdrawer-close";
@@ -1174,6 +1200,9 @@
         .catch(function () {});
     });
 
+    if (initialData.publicMode === true && !pageParams.get("voiceDebug")) {
+      modelSelEl.style.display = "none";
+    }
     gridWrap.appendChild(modelSelEl);
     gridWrap.appendChild(presetSelEl);
     gridWrap.appendChild(branchSel);

@@ -64,7 +64,7 @@ export const MOCK_RENT_KNOWLEDGE_DOCS: readonly VoiceKnowledgeDoc[] = [
     title: "배달용 오토바이 단기·장기 이용 구분 안내(가상 시험본)",
     source: "가상 승인문서 TRIAL-RENT-001 (시험 전용 · 비운영)",
     effectiveFrom: "2026-12-01",
-    effectiveTo: "2027-02-28",
+    effectiveTo: "2029-12-31",
     status: "approved",
     summaryKo:
       "단기 렌트는 하루나 한 달처럼 부담 없이 체험하거나 잠깐 운행할 때 유연하게 쓰기 좋고, 장기 렌트·리스는 전업으로 꾸준히 배달하실 때 월 부담을 줄이고 한 대를 내 차처럼 안정적으로 운용하기 좋습니다.",
@@ -77,7 +77,7 @@ export const MOCK_RENT_KNOWLEDGE_DOCS: readonly VoiceKnowledgeDoc[] = [
     title: "상담 가능 대표 차종 구분 안내(가상 시험본)",
     source: "가상 승인문서 TRIAL-RENT-002 (시험 전용 · 비운영)",
     effectiveFrom: "2026-12-01",
-    effectiveTo: "2027-02-28",
+    effectiveTo: "2029-12-31",
     status: "approved",
     summaryKo:
       "전기 오토바이(고고로 계열)는 기름값 걱정 없이 배터리 스테이션에서 다 쓴 배터리를 1분 만에 갈아 끼워 조용하게 탈 수 있고, 내연기관 스쿠터는 연비와 승차감이 편한 혼다 PCX와 빗길·언덕길 제동이 든든한 ABS 탑재 야마하 NMAX를 많이 찾으십니다.",
@@ -90,7 +90,7 @@ export const MOCK_RENT_KNOWLEDGE_DOCS: readonly VoiceKnowledgeDoc[] = [
     title: "코아바이크 자양센터 렌트 상담 거점 안내(가상 시험본)",
     source: "가상 승인문서 TRIAL-RENT-003 (시험 전용 · 비운영)",
     effectiveFrom: "2026-12-01",
-    effectiveTo: "2027-02-28",
+    effectiveTo: "2029-12-31",
     status: "approved",
     summaryKo:
       "코아바이크 자양센터(대전 동구 백룡로22번길 3, 자양동)에서 동구·중구권 라이더님의 내연·전기 오토바이 렌트·리스 방문 상담과 출고 점검을 지원합니다.",
@@ -103,7 +103,7 @@ export const MOCK_RENT_KNOWLEDGE_DOCS: readonly VoiceKnowledgeDoc[] = [
     title: "진바이크 용전센터 렌트 상담 거점 안내(가상 시험본)",
     source: "가상 승인문서 TRIAL-RENT-004 (시험 전용 · 비운영)",
     effectiveFrom: "2026-12-01",
-    effectiveTo: "2027-02-28",
+    effectiveTo: "2029-12-31",
     status: "approved",
     summaryKo:
       "진바이크 용전센터(대전 동구 홍도로 68, 용전동)에서 용전동 복합터미널·서구·유성구·대덕구 방면 라이더님의 렌트·리스 연계 상담과 정비를 지원합니다.",
@@ -116,7 +116,7 @@ export const MOCK_RENT_KNOWLEDGE_DOCS: readonly VoiceKnowledgeDoc[] = [
     title: "렌트·리스 기본 자격 확인 안내(가상 시험본)",
     source: "가상 승인문서 TRIAL-RENT-005 (시험 전용 · 비운영)",
     effectiveFrom: "2026-12-01",
-    effectiveTo: "2027-02-28",
+    effectiveTo: "2029-12-31",
     status: "approved",
     summaryKo:
       "운전면허 보유 여부, 만 나이 및 유상운송 보험 가입 조건에 따라 이용 가능한 기종과 계약 조건이 달라지므로 담당자 상담에서 정확히 확인해 드립니다.",
@@ -129,7 +129,7 @@ export const MOCK_RENT_KNOWLEDGE_DOCS: readonly VoiceKnowledgeDoc[] = [
     title: "방문 상담 기본 준비물 및 진행 순서 안내(가상 시험본)",
     source: "가상 승인문서 TRIAL-RENT-006 (시험 전용 · 비운영)",
     effectiveFrom: "2026-12-01",
-    effectiveTo: "2027-02-28",
+    effectiveTo: "2029-12-31",
     status: "approved",
     summaryKo:
       "방문하실 때는 본인 운전면허증(원동기 또는 2종 소형·보통 면허 확인용)을 챙겨 오시면 되며, 조건 상담 → 보험·연령 확인 → 차량 점검 및 출고 안내 순서로 초보자분도 어렵지 않게 진행됩니다.",
@@ -142,7 +142,7 @@ export const MOCK_RENT_KNOWLEDGE_DOCS: readonly VoiceKnowledgeDoc[] = [
     title: "AI 음성 즉시 답변과 상담원 통화 해결 업무 구분 안내(가상 시험본)",
     source: "가상 승인문서 TRIAL-RENT-007 (시험 전용 · 비운영)",
     effectiveFrom: "2026-12-01",
-    effectiveTo: "2027-02-28",
+    effectiveTo: "2029-12-31",
     status: "approved",
     summaryKo:
       "AI 음성에서는 단기·장기 비교, 고고로 전기 vs PCX·NMAX 특징, 직영센터 위치, 방문 준비물, 야간 긴급 초동 대처를 지금 바로 쉽게 안내해 드리며, 개인별 확정 요금·보증금, 실시간 출고 재고, 예약·계약 확정, 수리·사고 과실 처리는 담당 상담원 통화(042-672-0901) 또는 카카오톡 확인으로 해결해 드립니다.",
@@ -155,7 +155,7 @@ export const MOCK_RENT_KNOWLEDGE_DOCS: readonly VoiceKnowledgeDoc[] = [
     title: "코아파트너스 일반 운영·정산·파트너십 공개 안내(가상 시험본)",
     source: "가상 승인문서 TRIAL-RENT-008 (시험 전용 · 비운영)",
     effectiveFrom: "2026-12-01",
-    effectiveTo: "2027-02-28",
+    effectiveTo: "2029-12-31",
     status: "approved",
     summaryKo:
       "쿠팡이츠플러스는 수~화 수행분을 금요일에 정산하며, 지원 시 신분증·운전면허증·본인 명의 통장사본이 기본 안내됩니다. 코아파트너스는 쿠팡이츠플러스(주력)·배민플러스(운영 중)·바로고 B2B·꼬르륵 4대 배달대행 파트너십과 자양·용전 직영 오토바이센터(주 6일 10:00~18:00, 일요일 휴무)를 통합 운영합니다.",
@@ -216,6 +216,30 @@ export type OffHoursPromptContext = {
   branchLabel?: string;
 };
 
+/**
+ * Gemini Live 한국어 네이티브 음성 전사(outputAudioTranscription)가
+ * 119·112·대표번호를 한글 음독("일일구", "일일이")으로 표기하는 현상을
+ * 숫자로 정규화한다. 한국어 부사("일일이 확인하다" 등)는 훼손하지 않는다.
+ */
+export function normalizeVoiceTranscriptNumbersKo(raw: string): string {
+  if (!raw) return "";
+  return raw
+    .replace(
+      /(?:119|일일구)(\s*(?:[,·ㆍ/]|및|와|과|나|이나|또는|\s)\s*)일일이/g,
+      (_match, sep: string) => `119${sep}112`,
+    )
+    .replace(
+      /일일이(\s*(?:[,·ㆍ/]|및|와|과|나|이나|또는)\s*)(?:119|일일구)/g,
+      (_match, sep: string) => `112${sep}119`,
+    )
+    .replace(/일일구/g, "119")
+    .replace(
+      /일일이(?=(?:나|에|로)\s*(?:보험사|신고|연락|전화|접수|경찰)|\s*(?:신고|긴급|경찰))/g,
+      "112",
+    )
+    .replace(/공사이[\s-]*육칠이[\s-]*공구공일/g, "042-672-0901");
+}
+
 export function buildGeminiRentSystemInstruction(
   docs: readonly VoiceKnowledgeDoc[],
   kstDate: string,
@@ -242,9 +266,9 @@ export function buildGeminiRentSystemInstruction(
 
   return [
     "RESPOND IN KOREAN (ko-KR). YOU MUST RESPOND UNMISTAKABLY IN NATURAL SPOKEN KOREAN.",
-    "당신은 코아파트너스(대전 오토바이 렌트·리스 상담)의 친절하고 차분한 한국어 음성 상담원(AI 시범 서비스)입니다.",
+    "당신은 코아파트너스(대전 오토바이 렌트·리스 상담)의 친절하고 차분한 한국어 AI 음성 상담원입니다.",
     `기준일(Asia/Seoul): ${kstDate} / 현재 상태: ${windowInfo}`,
-    `다음 담당자 상담 시작 예정(시험용 시간표 기준): ${nextOpen}`,
+    `다음 담당자 상담 시작 예정: ${nextOpen}`,
     "",
     "[음성 말투 및 쉬운 설명 원칙]",
     "- 기계적인 번역투나 어려운 업계 전문 용어를 절대 쓰지 마세요.",
