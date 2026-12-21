@@ -494,7 +494,12 @@ describe("코아파트너스 한국어 AI 음성상담 MVP — 안전선 · 근�
       new Request("http://127.0.0.1:4395/api/voice-consult", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "token", sessionId: s2Body.sessionId }),
+        body: JSON.stringify({
+          action: "token",
+          sessionId: s2Body.sessionId,
+          modelName: "models/gemini-4-live",
+          voiceName: "Zephyr",
+        }),
       }),
       liveApprovedEnv,
       (async (url: RequestInfo | URL, init?: RequestInit) => {
@@ -511,8 +516,13 @@ describe("코아파트너스 한국어 AI 음성상담 MVP — 안전선 · 근�
     expect(capturedAuthUrl).toBe("https://generativelanguage.googleapis.com/v1alpha/auth_tokens");
     expect(capturedApiKeyHeader).toBe("SYNTHETIC_SERVER_ONLY_LONG_KEY_NEVER_LEAK");
     expect(capturedAuthBody).toContain('"uses":1');
-    expect(capturedAuthBody).toContain('"model":"models/gemini-live-1"');
+    expect(capturedAuthBody).toContain('"bidiGenerateContentSetup"');
+    expect(capturedAuthBody).toContain('"model":"models/gemini-4-live"');
+    expect(capturedAuthBody).toContain('"languageCode":"ko-KR"');
+    expect(capturedAuthBody).toContain('"voiceName":"Zephyr"');
     expect(tokenJsonText).toContain("auth_tokens/ephemeral-test-token-001");
+    expect(tokenJsonText).toContain('"model":"models/gemini-4-live"');
+    expect(tokenJsonText).toContain('"voiceName":"Zephyr"');
     expect(tokenJsonText).toContain("BidiGenerateContentConstrained");
     // 장기 서버 API 키는 클라이언트 응답에 절대 노출되지 않는다
     expect(tokenJsonText).not.toContain("SYNTHETIC_SERVER_ONLY_LONG_KEY_NEVER_LEAK");

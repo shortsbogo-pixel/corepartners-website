@@ -1,4 +1,4 @@
-/* corepartners.kr — 한국어 AI 음성상담 MVP 클라이언트 모듈 (기본 OFF · 렌트 문의 전용 · 3분 제한 · 원음 무저장) */
+/* corepartners.kr — 한국어 AI 음성상담 MVP 클라이언트 모듈 (기본 OFF · Gemini Live 한국어 HD 네이티브 오디오 + 로컬 모의 겸용 · 3분 제한 · 원음 무저장) */
 (function () {
   var panel = document.getElementById("cwPanel");
   var fab = document.getElementById("cwFab");
@@ -9,6 +9,8 @@
 
   var pageParams = new URLSearchParams(window.location.search);
   var currentBranch = pageParams.get("voiceBranch") || "hq";
+  var selectedModel = pageParams.get("voiceModel") || "models/gemini-live-1";
+  var selectedVoice = pageParams.get("voicePreset") || "Kore";
   var testNowParam = pageParams.get("voiceTestNow") || "";
   var docFixtureParam = pageParams.get("voiceDocFixture") || "";
   var trialKeyParam = pageParams.get("voiceTrialKey") || "";
@@ -17,7 +19,13 @@
   var activeStream = null;
   var activeRecognition = null;
   var activeWs = null;
-  var activeAudioCtx = null;
+  var captureAudioCtx = null;
+  var captureSourceNode = null;
+  var captureProcessorNode = null;
+  var playbackAudioCtx = null;
+  var scheduledSources = [];
+  var nextPlayTime = 0;
+
   var activeSessionId = null;
   var sessionStartedAt = 0;
   var countdownTimer = null;
@@ -27,6 +35,12 @@
   var summaryPreEl = null;
   var copyFeedbackTimer = null;
 
+  var liveUserBubble = null;
+  var liveUserTranscript = "";
+  var unsyncedUserTranscript = "";
+  var liveBotBubble = null;
+  var liveBotTranscript = "";
+
   // 원음·대화 전문 없이 상태만 노출하는 읽기 전용 진단 객체
   var diag = {
     featureEnabled: false,
@@ -34,14 +48,25 @@
     windowState: null,
     providerMode: null,
     configuredModel: null,
+    voiceName: selectedVoice,
     micActive: false,
     activeTrackStates: [],
     sessionActive: false,
+    liveWsConnected: false,
+    receivedAudioBytes: 0,
     turnCount: 0,
     lastLatencyMs: null,
     lastEndReason: null
   };
   window.__cpVoiceDiag = diag;
+
+  function isLiveGeminiMode() {
+    return Boolean(
+      currentStatus &&
+      currentStatus.providerMode === "gemini-live" &&
+      currentStatus.liveEgressApproved === true
+    );
+  }
 
   function buildHeaders() {
     var h = { "Content-Type": "application/json" };
@@ -108,6 +133,14 @@
     diag.micActive = tracks.some(function (t) { return t.readyState === "live"; });
   }
 
+  function clearPlaybackQueue() {
+    for (var i = 0; i < scheduledSources.length; i++) {
+      try { scheduledSources[i].stop(); } catch (e) {}
+    }
+    scheduledSources = [];
+    nextPlayTime = 0;
+  }
+
   function stopHardwareAndConnections() {
     if (countdownTimer) {
       clearInterval(countdownTimer);
@@ -117,13 +150,26 @@
       try { activeRecognition.onend = null; activeRecognition.stop(); } catch (e) {}
       activeRecognition = null;
     }
-    if (activeWs) {
-      try { activeWs.close(); } catch (e) {}
-      activeWs = null;
+    if (captureProcessorNode) {
+      try { captureProcessorNode.disconnect(); } catch (e) {}
+      captureProcessorNode = null;
     }
-    if (activeAudioCtx) {
-      try { activeAudioCtx.close(); } catch (e) {}
-      activeAudioCtx = null;
+    if (captureSourceNode) {
+      try { captureSourceNode.disconnect(); } catch (e) {}
+      captureSourceNode = null;
+    }
+    if (captureAudioCtx) {
+      try { captureAudioCtx.close(); } catch (e) {}
+      captureAudioCtx = null;
+    }
+    clearPlaybackQueue();
+    if (playbackAudioCtx) {
+      try { playbackAudioCtx.close(); } catch (e) {}
+      playbackAudioCtx = null;
+    }
+    if (activeWs) {
+      try { activeWs.close(1000, "client_end"); } catch (e) {}
+      activeWs = null;
     }
     if (typeof window.speechSynthesis !== "undefined") {
       try { window.speechSynthesis.cancel(); } catch (e) {}
@@ -138,11 +184,19 @@
       } catch (e) {}
       activeStream = null;
     }
+    liveUserBubble = null;
+    liveUserTranscript = "";
+    unsyncedUserTranscript = "";
+    liveBotBubble = null;
+    liveBotTranscript = "";
+    diag.liveWsConnected = false;
     diag.micActive = false;
     diag.sessionActive = false;
   }
 
-  function speakKorean(text) {
+  // 로컬 모의 모드(mock)에서만 브라우저 내장 TTS를 사용하고, Gemini Live 모드에서는 절대 호출하지 않음
+  function speakKoreanMockOnly(text) {
+    if (isLiveGeminiMode()) return;
     if (typeof window.speechSynthesis === "undefined" || typeof window.SpeechSynthesisUtterance === "undefined") return;
     try {
       window.speechSynthesis.cancel();
@@ -151,6 +205,170 @@
       u.rate = 1.04;
       window.speechSynthesis.speak(u);
     } catch (e) {}
+  }
+
+  function arrayBufferToBase64(buf) {
+    var bytes = new Uint8Array(buf);
+    var bin = "";
+    for (var i = 0; i < bytes.length; i++) {
+      bin += String.fromCharCode(bytes[i]);
+    }
+    return btoa(bin);
+  }
+
+  function ensurePlaybackContext() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!playbackAudioCtx) {
+      playbackAudioCtx = new AC({ sampleRate: 24000 });
+    }
+    if (playbackAudioCtx.state === "suspended") {
+      playbackAudioCtx.resume().catch(function () {});
+    }
+    return playbackAudioCtx;
+  }
+
+  function enqueuePcm24kBase64(b64Data) {
+    var ctx = ensurePlaybackContext();
+    if (!ctx || !b64Data) return;
+    var bin = atob(b64Data);
+    var byteLen = bin.length - (bin.length % 2);
+    if (byteLen <= 0) return;
+    diag.receivedAudioBytes += byteLen;
+
+    var bytes = new Uint8Array(byteLen);
+    for (var i = 0; i < byteLen; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    var dv = new DataView(bytes.buffer);
+    var sampleCount = byteLen / 2;
+    var floatSamples = new Float32Array(sampleCount);
+    for (var s = 0; s < sampleCount; s++) {
+      floatSamples[s] = dv.getInt16(s * 2, true) / 32768;
+    }
+
+    var audioBuf = ctx.createBuffer(1, sampleCount, 24000);
+    audioBuf.getChannelData(0).set(floatSamples);
+
+    var src = ctx.createBufferSource();
+    src.buffer = audioBuf;
+    src.connect(ctx.destination);
+
+    var startAt = Math.max(ctx.currentTime + 0.02, nextPlayTime);
+    src.start(startAt);
+    nextPlayTime = startAt + audioBuf.duration;
+    scheduledSources.push(src);
+    src.onended = function () {
+      var idx = scheduledSources.indexOf(src);
+      if (idx !== -1) scheduledSources.splice(idx, 1);
+    };
+  }
+
+  function startMicPcmStreamingToWs(stream, ws) {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC || !stream) return;
+    var ctx = new AC();
+    captureAudioCtx = ctx;
+    if (ctx.state === "suspended") {
+      ctx.resume().catch(function () {});
+    }
+    var source = ctx.createMediaStreamSource(stream);
+    captureSourceNode = source;
+
+    var sendPcmBuffer = function (arrayBuf) {
+      if (!activeSessionId || !ws || ws.readyState !== 1) return;
+      var b64 = arrayBufferToBase64(arrayBuf);
+      ws.send(
+        JSON.stringify({
+          realtimeInput: {
+            audio: {
+              mimeType: "audio/pcm;rate=16000",
+              data: b64
+            }
+          }
+        })
+      );
+    };
+
+    if (ctx.audioWorklet && typeof ctx.audioWorklet.addModule === "function") {
+      ctx.audioWorklet
+        .addModule("/assets/voice-pcm-worklet.js?v=20261221v2")
+        .then(function () {
+          if (!activeSessionId || !captureAudioCtx) return;
+          var workletNode = new AudioWorkletNode(ctx, "voice-pcm-capture");
+          captureProcessorNode = workletNode;
+          workletNode.port.onmessage = function (ev) {
+            if (ev && ev.data) sendPcmBuffer(ev.data);
+          };
+          source.connect(workletNode);
+        })
+        .catch(function () {
+          attachScriptProcessorFallback(ctx, source, sendPcmBuffer);
+        });
+    } else {
+      attachScriptProcessorFallback(ctx, source, sendPcmBuffer);
+    }
+  }
+
+  function attachScriptProcessorFallback(ctx, source, sendPcmBuffer) {
+    if (!ctx.createScriptProcessor) return;
+    var proc = ctx.createScriptProcessor(2048, 1, 1);
+    captureProcessorNode = proc;
+    var ratio = ctx.sampleRate / 16000;
+    var phase = 0;
+    var acc = 0;
+    var count = 0;
+    var out = new Int16Array(1600);
+    var outIdx = 0;
+    proc.onaudioprocess = function (ev) {
+      var ch = ev.inputBuffer.getChannelData(0);
+      for (var i = 0; i < ch.length; i++) {
+        acc += ch[i];
+        count += 1;
+        phase += 1;
+        if (phase >= ratio) {
+          phase -= ratio;
+          var avg = count > 0 ? acc / count : ch[i];
+          acc = 0;
+          count = 0;
+          var cl = Math.max(-1, Math.min(1, avg));
+          out[outIdx++] = cl < 0 ? cl * 0x8000 : cl * 0x7fff;
+          if (outIdx >= 1600) {
+            var copy = out.slice(0);
+            sendPcmBuffer(copy.buffer);
+            outIdx = 0;
+          }
+        }
+      }
+    };
+    var muteGain = ctx.createGain();
+    muteGain.gain.value = 0;
+    source.connect(proc);
+    proc.connect(muteGain);
+    muteGain.connect(ctx.destination);
+  }
+
+  function syncLiveSummaryFromUtterance(text) {
+    var clean = String(text || "").trim();
+    if (!clean || !activeSessionId) return;
+    fetch("/api/voice-consult", {
+      method: "POST",
+      headers: buildHeaders(),
+      body: JSON.stringify({
+        action: "sync_summary",
+        branch: currentBranch,
+        sessionId: activeSessionId,
+        utterance: clean
+      })
+    })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (j && j.ok && j.summaryText) {
+          diag.turnCount = j.turnCount || diag.turnCount + 1;
+          renderOrUpdateSummaryCard(j.summaryText, j.kakaoUrl);
+        }
+      })
+      .catch(function () {});
   }
 
   function formatMmSs(sec) {
@@ -241,6 +459,8 @@
   var timerEl = null;
   var utterInputEl = null;
   var dotEl = null;
+  var modelSelEl = null;
+  var presetSelEl = null;
 
   function endVoiceSession(outcome, noticeMessage, showFallbackButtons) {
     var sid = activeSessionId;
@@ -253,6 +473,8 @@
 
     if (sessBoxEl) sessBoxEl.classList.remove("active");
     if (dotEl) dotEl.classList.remove("live");
+    if (modelSelEl) modelSelEl.disabled = false;
+    if (presetSelEl) presetSelEl.disabled = false;
     if (askBtnEl && currentStatus && currentStatus.schedule && currentStatus.schedule.voiceOpen) {
       askBtnEl.disabled = false;
       askBtnEl.textContent = "말로 물어보기 (렌트 문의 시범)";
@@ -278,9 +500,27 @@
   function sendVoiceUtterance(utteranceText) {
     var clean = String(utteranceText || "").trim();
     if (!clean || !activeSessionId) return;
-    appendBubble("me", "🎙️ " + clean);
     if (utterInputEl) utterInputEl.value = "";
 
+    // Gemini Live 실시간 WebSocket이 열려 있을 때는 직접 Live 모델로 전달해 한국어 HD 네이티브 음성으로 답변받음
+    if (isLiveGeminiMode() && activeWs && activeWs.readyState === 1) {
+      clearPlaybackQueue();
+      liveBotBubble = null;
+      liveBotTranscript = "";
+      appendBubble("me", "🎙️ " + clean);
+      syncLiveSummaryFromUtterance(clean);
+      activeWs.send(
+        JSON.stringify({
+          clientContent: {
+            turns: [{ role: "user", parts: [{ text: clean }] }],
+            turnComplete: true
+          }
+        })
+      );
+      return;
+    }
+
+    appendBubble("me", "🎙️ " + clean);
     var t0 = performance.now();
     fetch("/api/voice-consult", {
       method: "POST",
@@ -305,7 +545,7 @@
         }
         diag.turnCount = res.body.turnCount || diag.turnCount + 1;
         appendBubble("bot", res.body.replyKo);
-        speakKorean(res.body.replyKo);
+        speakKoreanMockOnly(res.body.replyKo);
         renderOrUpdateSummaryCard(res.body.summaryText, res.body.kakaoUrl);
         if (res.body.hasApprovedDocs === false) {
           endVoiceSession(
@@ -324,7 +564,8 @@
       });
   }
 
-  function startBrowserSpeechRecognition() {
+  function startBrowserSpeechRecognitionMockOnly() {
+    if (isLiveGeminiMode()) return;
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return;
     try {
@@ -344,35 +585,154 @@
     } catch (e) {}
   }
 
+  function handleGeminiWsPayload(rawText, ws) {
+    var msg;
+    try {
+      msg = JSON.parse(rawText);
+    } catch (e) {
+      return;
+    }
+
+    if (msg.setupComplete !== undefined) {
+      diag.liveWsConnected = true;
+      startMicPcmStreamingToWs(activeStream, ws);
+      // 첫 인사를 Gemini Live 한국어 HD 네이티브 음성으로 즉시 발화 요청
+      ws.send(
+        JSON.stringify({
+          clientContent: {
+            turns: [
+              {
+                role: "user",
+                parts: [
+                  {
+                    text: "배달용 오토바이 렌트 상담을 위해 음성 연결을 시작했습니다. 코아파트너스 AI 음성 상담임을 짧게 소개하고 어느 지역에서 단기와 장기 중 어떤 렌트를 찾는지 친절한 한국어 구어체로 한두 문장만 먼저 인사해 주세요."
+                  }
+                ]
+              }
+            ],
+            turnComplete: true
+          }
+        })
+      );
+      return;
+    }
+
+    var sc = msg.serverContent;
+    if (!sc) return;
+
+    if (sc.interrupted) {
+      clearPlaybackQueue();
+      liveBotBubble = null;
+      liveBotTranscript = "";
+    }
+
+    if (sc.inputTranscription && typeof sc.inputTranscription.text === "string" && sc.inputTranscription.text) {
+      liveUserTranscript += sc.inputTranscription.text;
+      unsyncedUserTranscript += sc.inputTranscription.text;
+      if (!liveUserBubble) {
+        liveUserBubble = appendBubble("me", "🎙️ " + liveUserTranscript.trim());
+      } else {
+        liveUserBubble.textContent = "🎙️ " + liveUserTranscript.trim();
+        msgs.scrollTop = msgs.scrollHeight;
+      }
+    }
+
+    if (sc.outputTranscription && typeof sc.outputTranscription.text === "string" && sc.outputTranscription.text) {
+      if (unsyncedUserTranscript.trim()) {
+        syncLiveSummaryFromUtterance(unsyncedUserTranscript);
+        unsyncedUserTranscript = "";
+        liveUserBubble = null;
+        liveUserTranscript = "";
+      }
+      liveBotTranscript += sc.outputTranscription.text;
+      if (!liveBotBubble) {
+        liveBotBubble = appendBubble("bot", liveBotTranscript.trim());
+      } else {
+        liveBotBubble.textContent = liveBotTranscript.trim();
+        msgs.scrollTop = msgs.scrollHeight;
+      }
+    }
+
+    if (sc.modelTurn && Array.isArray(sc.modelTurn.parts)) {
+      for (var i = 0; i < sc.modelTurn.parts.length; i++) {
+        var part = sc.modelTurn.parts[i];
+        if (part && part.inlineData && part.inlineData.data) {
+          enqueuePcm24kBase64(part.inlineData.data);
+        }
+      }
+    }
+
+    if (sc.turnComplete) {
+      if (unsyncedUserTranscript.trim()) {
+        syncLiveSummaryFromUtterance(unsyncedUserTranscript);
+        unsyncedUserTranscript = "";
+      }
+      liveUserBubble = null;
+      liveUserTranscript = "";
+      liveBotBubble = null;
+      liveBotTranscript = "";
+    }
+  }
+
   function connectGeminiLiveIfApproved(sid) {
+    ensurePlaybackContext();
+    var t0 = performance.now();
     return fetch("/api/voice-consult", {
       method: "POST",
       headers: buildHeaders(),
-      body: JSON.stringify({ action: "token", branch: currentBranch, sessionId: sid })
+      body: JSON.stringify({
+        action: "token",
+        branch: currentBranch,
+        sessionId: sid,
+        modelName: selectedModel,
+        voiceName: selectedVoice
+      })
     })
-      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+      .then(function (r) {
+        return r.json().then(function (j) {
+          return { ok: r.ok, body: j, latencyMs: Math.round(performance.now() - t0) };
+        });
+      })
       .then(function (res) {
+        diag.lastLatencyMs = res.latencyMs;
         if (!res.ok || !res.body || !res.body.ok || !res.body.wsUrl) {
           throw new Error((res.body && res.body.message) || "음성 모델 단기 토큰 발급 실패");
         }
+        diag.configuredModel = res.body.model || selectedModel;
+        diag.voiceName = res.body.voiceName || selectedVoice;
+
         var ws = new WebSocket(res.body.wsUrl);
+        ws.binaryType = "arraybuffer";
+        var wsDecoder = new TextDecoder("utf-8");
         activeWs = ws;
         ws.addEventListener("open", function () {
-          ws.send(JSON.stringify({
-            setup: {
-              model: res.body.model,
-              generationConfig: { responseModalities: ["AUDIO"] }
-            }
-          }));
+          ws.send(JSON.stringify({ setup: {} }));
+        });
+        ws.addEventListener("message", function (ev) {
+          if (typeof ev.data === "string") {
+            handleGeminiWsPayload(ev.data, ws);
+          } else if (ev.data instanceof ArrayBuffer) {
+            handleGeminiWsPayload(wsDecoder.decode(ev.data), ws);
+          } else if (ev.data && typeof ev.data.text === "function") {
+            ev.data.text().then(function (txt) { handleGeminiWsPayload(txt, ws); }).catch(function () {});
+          }
         });
         ws.addEventListener("close", function (ev) {
           if (activeSessionId && ev.code !== 1000) {
-            endVoiceSession("error_fallback", "실시간 음성 연결이 종료되어 마이크를 닫았습니다. 카카오톡 또는 텍스트 상담을 이용해 주세요.", true);
+            endVoiceSession(
+              "error_fallback",
+              "실시간 음성 연결이 종료되어 마이크를 닫았습니다(" + (ev.reason || "code " + ev.code) + "). 카카오톡 또는 텍스트 상담을 이용해 주세요.",
+              true
+            );
           }
         });
         ws.addEventListener("error", function () {
           if (activeSessionId) {
-            endVoiceSession("error_fallback", "실시간 음성 네트워크 오류가 발생해 마이크를 닫았습니다. 카카오톡 또는 텍스트 상담을 이용해 주세요.", true);
+            endVoiceSession(
+              "error_fallback",
+              "실시간 음성 네트워크 오류가 발생해 마이크를 닫았습니다. 카카오톡 또는 텍스트 상담을 이용해 주세요.",
+              true
+            );
           }
         });
       });
@@ -403,17 +763,23 @@
       return;
     }
 
+    // 사용자 클릭 제스처 시점에 24kHz 오디오 출력 컨텍스트 활성화
+    if (isLiveGeminiMode()) {
+      ensurePlaybackContext();
+    }
+
     askBtnEl.disabled = true;
+    if (modelSelEl) modelSelEl.disabled = true;
+    if (presetSelEl) presetSelEl.disabled = true;
     askBtnEl.textContent = "마이크 권한 확인 중...";
 
     // 2. 사용자가 버튼을 누른 뒤에만 마이크 요청
     navigator.mediaDevices
-      .getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+      .getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
       .then(function (stream) {
         activeStream = stream;
         syncMicDiag();
 
-        // 마이크 트랙이 외부에서 끊기면 즉시 안전 종료
         var tracks = stream.getTracks ? stream.getTracks() : [];
         if (tracks[0]) {
           tracks[0].addEventListener("ended", function () {
@@ -430,6 +796,7 @@
           body: JSON.stringify({
             action: "start",
             branch: currentBranch,
+            voiceName: selectedVoice,
             docFixture: docFixtureParam || undefined
           })
         }).then(function (r) {
@@ -443,6 +810,8 @@
         diag.lastLatencyMs = res.latencyMs;
         if (!res.ok || !res.body || !res.body.ok) {
           stopHardwareAndConnections();
+          if (modelSelEl) modelSelEl.disabled = false;
+          if (presetSelEl) presetSelEl.disabled = false;
           askBtnEl.disabled = !(currentStatus && currentStatus.schedule && currentStatus.schedule.voiceOpen);
           askBtnEl.textContent = "말로 물어보기 (렌트 문의 시범)";
           diag.lastEndReason = (res.body && res.body.code) || "start_rejected";
@@ -457,7 +826,18 @@
         activeSessionId = res.body.sessionId;
         sessionStartedAt = Date.now();
         diag.sessionActive = true;
+        diag.receivedAudioBytes = 0;
         diag.turnCount = 0;
+
+        if (res.body.hasApprovedDocs === false) {
+          appendBubble("bot", res.body.greetingKo);
+          endVoiceSession(
+            "kakao_handoff",
+            "승인된 유효 안내 자료가 없어 마이크와 음성 연결을 안전하게 종료했습니다. 카카오톡 1:1 상담을 이용해 주세요.",
+            true
+          );
+          return;
+        }
 
         var maxSec = res.body.maxDurationSec || 180;
         if (testLimitSec > 0 && testLimitSec < maxSec && testNowParam) {
@@ -467,19 +847,9 @@
         if (timerEl) timerEl.textContent = "남은 시간 " + formatMmSs(remainingSec);
         if (sessBoxEl) sessBoxEl.classList.add("active");
         if (dotEl) dotEl.classList.add("live");
-        askBtnEl.textContent = "AI 음성 상담 진행 중 (최대 3분)";
-
-        appendBubble("bot", res.body.greetingKo);
-        speakKorean(res.body.greetingKo);
-
-        if (res.body.hasApprovedDocs === false) {
-          endVoiceSession(
-            "kakao_handoff",
-            "승인된 유효 안내 자료가 없어 마이크와 음성 연결을 안전하게 종료했습니다. 카카오톡 1:1 상담을 이용해 주세요.",
-            true
-          );
-          return;
-        }
+        askBtnEl.textContent = isLiveGeminiMode()
+          ? "Gemini Live 한국어 HD 통화 중 (" + selectedVoice + ")"
+          : "AI 음성 상담 진행 중 (최대 3분)";
 
         countdownTimer = setInterval(function () {
           remainingSec -= 1;
@@ -493,7 +863,7 @@
           }
         }, 1000);
 
-        if (currentStatus.providerMode === "gemini-live" && currentStatus.liveEgressApproved) {
+        if (isLiveGeminiMode()) {
           connectGeminiLiveIfApproved(activeSessionId).catch(function (err) {
             endVoiceSession(
               "error_fallback",
@@ -502,11 +872,15 @@
             );
           });
         } else {
-          startBrowserSpeechRecognition();
+          appendBubble("bot", res.body.greetingKo);
+          speakKoreanMockOnly(res.body.greetingKo);
+          startBrowserSpeechRecognitionMockOnly();
         }
       })
       .catch(function (err) {
         stopHardwareAndConnections();
+        if (modelSelEl) modelSelEl.disabled = false;
+        if (presetSelEl) presetSelEl.disabled = false;
         if (askBtnEl && currentStatus && currentStatus.schedule && currentStatus.schedule.voiceOpen) {
           askBtnEl.disabled = false;
           askBtnEl.textContent = "말로 물어보기 (렌트 문의 시범)";
@@ -536,7 +910,6 @@
     statusEl.textContent = sch.reasonLabelKo;
 
     if (!sch.voiceOpen) {
-      // 근무시간: 전화·카카오톡을 최우선 표시하고 음성 버튼은 닫음
       prioRowEl.style.display = "flex";
       askBtnEl.disabled = true;
       askBtnEl.classList.add("is-closed");
@@ -548,11 +921,22 @@
       prioRowEl.style.display = "none";
       askBtnEl.disabled = Boolean(activeSessionId);
       askBtnEl.classList.remove("is-closed");
-      askBtnEl.textContent = activeSessionId ? "AI 음성 상담 진행 중 (최대 3분)" : "말로 물어보기 (렌트 문의 시범)";
+      askBtnEl.textContent = activeSessionId
+        ? (isLiveGeminiMode() ? "Gemini Live 한국어 HD 통화 중 (" + selectedVoice + ")" : "AI 음성 상담 진행 중 (최대 3분)")
+        : "말로 물어보기 (렌트 문의 시범)";
     }
   }
 
   function mountVoiceBar(initialData) {
+    if (initialData && initialData.configuredModel && !pageParams.get("voiceModel")) {
+      selectedModel = initialData.configuredModel;
+      diag.configuredModel = selectedModel;
+    }
+    if (initialData && initialData.defaultVoice && !pageParams.get("voicePreset")) {
+      selectedVoice = initialData.defaultVoice;
+      diag.voiceName = selectedVoice;
+    }
+
     vbar = document.createElement("div");
     vbar.className = "cw-vbar";
     vbar.id = "cwVoiceBar";
@@ -567,19 +951,63 @@
     var tagTxt = document.createElement("span");
     tagTxt.textContent =
       initialData.providerMode === "gemini-live" && initialData.liveEgressApproved
-        ? "AI 음성상담 시범 (렌트 전용)"
+        ? "Gemini Live 한국어 HD 음성 (렌트 시범)"
         : "AI 음성상담 시범 (로컬 모의 · 렌트 전용)";
     tag.appendChild(dotEl);
     tag.appendChild(tagTxt);
+
+    var selWrap = document.createElement("div");
+    selWrap.className = "cw-vselects";
+
+    modelSelEl = document.createElement("select");
+    modelSelEl.className = "cw-vpreset";
+    modelSelEl.id = "cwVoiceModel";
+    modelSelEl.setAttribute("aria-label", "제미나이 라이브 모델 선택");
+    [
+      { v: "models/gemini-live-1", t: "Gemini Live 1 (빠른 응답 HD)" },
+      { v: "models/gemini-4-live", t: "Gemini 4 Live (최신 플래그십 HD)" }
+    ].forEach(function (o) {
+      var opt = document.createElement("option");
+      opt.value = o.v;
+      opt.textContent = o.t;
+      if (o.v === selectedModel) opt.selected = true;
+      modelSelEl.appendChild(opt);
+    });
+    modelSelEl.addEventListener("change", function () {
+      selectedModel = modelSelEl.value;
+      diag.configuredModel = selectedModel;
+    });
+
+    presetSelEl = document.createElement("select");
+    presetSelEl.className = "cw-vpreset";
+    presetSelEl.id = "cwVoicePreset";
+    presetSelEl.setAttribute("aria-label", "제미나이 한국어 HD 목소리 선택");
+    [
+      { v: "Kore", t: "Kore (차분한 여성 HD)" },
+      { v: "Zephyr", t: "Zephyr (밝은 여성 HD)" },
+      { v: "Aoede", t: "Aoede (부드러운 여성 HD)" },
+      { v: "Orus", t: "Orus (안정된 남성 HD)" },
+      { v: "Puck", t: "Puck (또렷한 남성 HD)" }
+    ].forEach(function (o) {
+      var opt = document.createElement("option");
+      opt.value = o.v;
+      opt.textContent = o.t;
+      if (o.v === selectedVoice) opt.selected = true;
+      presetSelEl.appendChild(opt);
+    });
+    presetSelEl.addEventListener("change", function () {
+      selectedVoice = presetSelEl.value;
+      diag.voiceName = selectedVoice;
+    });
 
     var branchSel = document.createElement("select");
     branchSel.className = "cw-vbranch";
     branchSel.id = "cwVoiceBranch";
     branchSel.setAttribute("aria-label", "상담 지점 기준 선택");
     [
-      { v: "hq", t: "대표상담(시험시간표)" },
-      { v: "jayang", t: "자양센터(시험시간표)" },
-      { v: "yongjeon", t: "용전센터(시험시간표)" }
+      { v: "hq", t: "대표상담" },
+      { v: "jayang", t: "자양센터" },
+      { v: "yongjeon", t: "용전센터" }
     ].forEach(function (o) {
       var opt = document.createElement("option");
       opt.value = o.v;
@@ -595,8 +1023,11 @@
         .catch(function () {});
     });
 
+    selWrap.appendChild(modelSelEl);
+    selWrap.appendChild(presetSelEl);
+    selWrap.appendChild(branchSel);
     top.appendChild(tag);
-    top.appendChild(branchSel);
+    top.appendChild(selWrap);
 
     statusEl = document.createElement("div");
     statusEl.className = "cw-vstatus";
@@ -642,7 +1073,7 @@
     utterInputEl.type = "text";
     utterInputEl.id = "cwVoiceUtterInput";
     utterInputEl.maxLength = 300;
-    utterInputEl.placeholder = "마이크로 말씀하시거나 음성 발화를 입력하세요";
+    utterInputEl.placeholder = "마이크로 바로 말씀하시거나 보조 텍스트를 입력하세요";
     var utterBtn = document.createElement("button");
     utterBtn.type = "button";
     utterBtn.id = "cwVoiceUtterSend";
@@ -675,7 +1106,6 @@
       panel.insertBefore(vbar, msgs);
     }
 
-    // 로컬 시험 환경에서 ANTHROPIC_API_KEY가 없어도 상담창 진입 버튼(#cwFab)을 열 수 있도록 보장
     if (fab.style.display === "none" || !fab.style.display) {
       fab.style.display = "inline-flex";
     }

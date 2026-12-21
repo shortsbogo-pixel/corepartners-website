@@ -33,7 +33,14 @@ import {
 
 export const VOICE_MAX_DURATION_MS = 3 * 60 * 1000; // 3분 제한 (180,000ms)
 export const DEFAULT_GEMINI_LIVE_MODEL = "models/gemini-live-1";
+export const ALLOWED_GEMINI_LIVE_MODELS = [
+  "models/gemini-live-1",
+  "models/gemini-4-live",
+] as const;
 export const DEFAULT_GEMINI_LIVE_API_VERSION = "v1alpha";
+export const DEFAULT_GEMINI_VOICE_NAME = "Kore";
+export const ALLOWED_GEMINI_VOICES = ["Kore", "Zephyr", "Aoede", "Orus", "Puck"] as const;
+export type GeminiVoiceName = (typeof ALLOWED_GEMINI_VOICES)[number];
 export const DEFAULT_TRIAL_MAX_SESSIONS = 30;
 
 export type VoiceEnv = AccessSettings & {
@@ -43,6 +50,7 @@ export type VoiceEnv = AccessSettings & {
   VOICE_LIVE_EGRESS_APPROVED?: string;   // "1" 일 때만 외부 Gemini 토큰 발급 호출 허용
   VOICE_GEMINI_MODEL?: string;           // 기본 "models/gemini-live-1"
   VOICE_GEMINI_API_VERSION?: string;     // 기본 "v1alpha"
+  VOICE_GEMINI_VOICE?: string;           // 기본 "Kore" (Kore | Zephyr | Aoede | Orus | Puck)
   GEMINI_API_KEY?: string;               // 서버 전용 시크릿 (브라우저/로그 절대 노출 금지)
   VOICE_TRIAL_TOKEN?: string;            // 비공개 시험 접속 키 (또는 Cloudflare Access 사용)
   VOICE_LOCAL_TRIAL_OPEN?: string;       // 로컬 127.0.0.1 시험 환경 전용 ("1")
@@ -111,6 +119,26 @@ export function resolveProviderMode(env: VoiceEnv): "mock" | "gemini-live" {
 export function resolveGeminiModelName(env: VoiceEnv): string {
   const raw = (env.VOICE_GEMINI_MODEL ?? "").trim() || DEFAULT_GEMINI_LIVE_MODEL;
   return raw.startsWith("models/") ? raw : `models/${raw}`;
+}
+
+export function resolveSelectedGeminiModel(requested?: string | null, env?: VoiceEnv): string {
+  const raw = (requested ?? "").trim();
+  const normalized = raw ? (raw.startsWith("models/") ? raw : `models/${raw}`) : "";
+  if (normalized && (ALLOWED_GEMINI_LIVE_MODELS as readonly string[]).includes(normalized)) {
+    return normalized;
+  }
+  return resolveGeminiModelName(env ?? {});
+}
+
+export function resolveGeminiVoiceName(requested?: string | null, env?: VoiceEnv): GeminiVoiceName {
+  const candidate = (requested ?? env?.VOICE_GEMINI_VOICE ?? DEFAULT_GEMINI_VOICE_NAME).trim();
+  return (ALLOWED_GEMINI_VOICES as readonly string[]).includes(candidate)
+    ? (candidate as GeminiVoiceName)
+    : DEFAULT_GEMINI_VOICE_NAME;
+}
+
+function cleanGeminiSecretKey(rawKey?: string): string {
+  return (rawKey ?? "").replace(/^\uFEFF/, "").trim().replace(/^["']|["']$/g, "").trim();
 }
 
 export function resolveTrialMaxSessions(env: VoiceEnv): number {
@@ -229,7 +257,10 @@ export async function handleVoiceConsultGet(
       featureEnabled: true,
       providerMode,
       configuredModel: resolveGeminiModelName(env),
-      liveEgressApproved: env.VOICE_LIVE_EGRESS_APPROVED === "1" && Boolean(env.GEMINI_API_KEY),
+      availableModels: ALLOWED_GEMINI_LIVE_MODELS,
+      defaultVoice: resolveGeminiVoiceName(null, env),
+      availableVoices: ALLOWED_GEMINI_VOICES,
+      liveEgressApproved: env.VOICE_LIVE_EGRESS_APPROVED === "1" && Boolean(cleanGeminiSecretKey(env.GEMINI_API_KEY)),
       maxDurationSec: VOICE_MAX_DURATION_MS / 1000,
       trialQuota: {
         maxSessions,
@@ -274,10 +305,12 @@ export async function handleVoiceConsultPost(
   cleanupExpiredSessions(nowMs);
 
   let body: {
-    action?: "start" | "turn" | "token" | "end";
+    action?: "start" | "turn" | "sync_summary" | "token" | "end";
     branch?: string;
     sessionId?: string;
     utterance?: string;
+    modelName?: string;
+    voiceName?: string;
     durationMs?: number;
     outcome?: "completed" | "kakao_handoff" | "user_stopped" | "time_limit" | "error_fallback";
     docFixture?: DocFixtureMode;
@@ -419,8 +452,8 @@ export async function handleVoiceConsultPost(
     );
   }
 
-  // 4. 다중 턴 대화 처리 (turn) — 로컬 모의 상담 엔진
-  if (action === "turn") {
+  // 4. 다중 턴 대화 처리 (turn) 및 실시간 음성 자막 기반 요약 동기화 (sync_summary)
+  if (action === "turn" || action === "sync_summary") {
     const sid = String(body.sessionId ?? "");
     const session = activeSessions.get(sid);
     if (!session) {
@@ -473,7 +506,7 @@ export async function handleVoiceConsultPost(
       {
         ok: true,
         sessionId: session.id,
-        replyKo: result.replyKo,
+        replyKo: action === "sync_summary" ? "" : result.replyKo,
         summaryText: result.summaryText,
         hasApprovedDocs: approvedDocs.length > 0,
         handoffRecommended: result.handoffRecommended,
@@ -503,7 +536,8 @@ export async function handleVoiceConsultPost(
       );
     }
 
-    if (resolveProviderMode(env) !== "gemini-live" || env.VOICE_LIVE_EGRESS_APPROVED !== "1" || !env.GEMINI_API_KEY) {
+    const cleanKey = cleanGeminiSecretKey(env.GEMINI_API_KEY);
+    if (resolveProviderMode(env) !== "gemini-live" || env.VOICE_LIVE_EGRESS_APPROVED !== "1" || !cleanKey) {
       return Response.json(
         {
           ok: false,
@@ -520,7 +554,8 @@ export async function handleVoiceConsultPost(
       branch: "all",
       fixtureMode: session.fixtureMode,
     });
-    const model = resolveGeminiModelName(env);
+    const model = resolveSelectedGeminiModel(body.modelName, env);
+    const voiceName = resolveGeminiVoiceName(body.voiceName, env);
     const apiVersion = (env.VOICE_GEMINI_API_VERSION ?? DEFAULT_GEMINI_LIVE_API_VERSION).trim();
     const expireTime = new Date(Math.min(session.expiresAtMs, nowMs + VOICE_MAX_DURATION_MS)).toISOString();
     const newSessionExpireTime = new Date(nowMs + 60_000).toISOString();
@@ -535,19 +570,29 @@ export async function handleVoiceConsultPost(
           signal: AbortSignal.timeout(8_000),
           headers: {
             "Content-Type": "application/json",
-            "x-goog-api-key": env.GEMINI_API_KEY,
+            "x-goog-api-key": cleanKey,
           },
           body: JSON.stringify({
             uses: 1,
             expireTime,
             newSessionExpireTime,
-            liveConnectConstraints: {
+            bidiGenerateContentSetup: {
               model,
-              config: {
+              generationConfig: {
                 responseModalities: ["AUDIO"],
-                systemInstruction: {
-                  parts: [{ text: systemInstruction }],
+                speechConfig: {
+                  languageCode: "ko-KR",
+                  voiceConfig: {
+                    prebuiltVoiceConfig: {
+                      voiceName,
+                    },
+                  },
                 },
+              },
+              inputAudioTranscription: {},
+              outputAudioTranscription: {},
+              systemInstruction: {
+                parts: [{ text: systemInstruction }],
               },
             },
           }),
@@ -590,6 +635,7 @@ export async function handleVoiceConsultPost(
         {
           ok: true,
           model,
+          voiceName,
           apiVersion,
           ephemeralToken: tokenName,
           wsUrl,
