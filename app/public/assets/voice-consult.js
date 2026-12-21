@@ -452,6 +452,10 @@
 
   // UI Elements inside #cwPanel
   var vbar = null;
+  var miniTextEl = null;
+  var miniBadgeEl = null;
+  var settingsDrawerEl = null;
+  var settingsToggleEl = null;
   var statusEl = null;
   var followUpEl = null;
   var prioRowEl = null;
@@ -462,6 +466,28 @@
   var dotEl = null;
   var modelSelEl = null;
   var presetSelEl = null;
+
+  function shortModelLabel(mod) {
+    return mod === "models/gemini-4-live" ? "Gemini 4" : "Live 1";
+  }
+
+  function syncMiniBadge() {
+    if (!miniBadgeEl) return;
+    miniBadgeEl.textContent = shortModelLabel(selectedModel) + " · " + selectedVoice;
+  }
+
+  function setSettingsDrawerOpen(isOpen) {
+    if (!settingsDrawerEl || !settingsToggleEl) return;
+    if (isOpen) {
+      settingsDrawerEl.classList.add("open");
+      settingsToggleEl.classList.add("open");
+      settingsToggleEl.setAttribute("aria-expanded", "true");
+    } else {
+      settingsDrawerEl.classList.remove("open");
+      settingsToggleEl.classList.remove("open");
+      settingsToggleEl.setAttribute("aria-expanded", "false");
+    }
+  }
 
   function endVoiceSession(outcome, noticeMessage, showFallbackButtons) {
     var sid = activeSessionId;
@@ -768,7 +794,8 @@
       return;
     }
 
-    // 사용자 클릭 제스처 시점에 24kHz 오디오 출력 컨텍스트 활성화
+    // 사용자 클릭 제스처 시점에 24kHz 오디오 출력 컨텍스트 활성화 + 대화창 시야 확보를 위해 설정 서랍 자동 접기
+    setSettingsDrawerOpen(false);
     if (isLiveGeminiMode()) {
       ensurePlaybackContext();
     }
@@ -917,6 +944,7 @@
     if (!sch.voiceOpen) {
       prioRowEl.style.display = "flex";
       if (followUpEl) followUpEl.style.display = "none";
+      if (miniTextEl) miniTextEl.textContent = "근무시간 · 전화·카카오톡 우선 운영";
       askBtnEl.disabled = true;
       askBtnEl.classList.add("is-closed");
       askBtnEl.textContent = "말로 물어보기 (출근 전·퇴근 후·휴일 운영)";
@@ -925,8 +953,11 @@
       }
     } else {
       prioRowEl.style.display = "none";
+      var nextLabel = sch.nextOpenLabelKo || "다음 영업일 영업 시작 시";
+      if (miniTextEl) {
+        miniTextEl.textContent = "다음 상담: " + nextLabel + " · 긴급 119/보험사";
+      }
       if (followUpEl) {
-        var nextLabel = sch.nextOpenLabelKo || "다음 영업일 영업 시작 시";
         followUpEl.textContent =
           "다음 담당자 상담: " +
           nextLabel +
@@ -939,6 +970,7 @@
         ? (isLiveGeminiMode() ? "Gemini Live 한국어 HD 통화 중 (" + selectedVoice + ")" : "AI 음성 상담 진행 중 (최대 3분)")
         : "말로 물어보기 (렌트 문의 시범)";
     }
+    syncMiniBadge();
   }
 
   function mountVoiceBar(initialData) {
@@ -955,26 +987,34 @@
     vbar.className = "cw-vbar";
     vbar.id = "cwVoiceBar";
 
-    var top = document.createElement("div");
-    top.className = "cw-vtop";
+    // 1. 접이식 하단 설정 메뉴 서랍 (기본 닫힘 — 대화 영역 최대 확보)
+    settingsDrawerEl = document.createElement("div");
+    settingsDrawerEl.className = "cw-vdrawer";
+    settingsDrawerEl.id = "cwVoiceSettingsDrawer";
 
+    var drawerHead = document.createElement("div");
+    drawerHead.className = "cw-vdrawer-head";
     var tag = document.createElement("span");
     tag.className = "cw-vtag";
-    dotEl = document.createElement("span");
-    dotEl.className = "vdot";
-    var tagTxt = document.createElement("span");
-    tagTxt.textContent =
+    tag.textContent =
       initialData.providerMode === "gemini-live" && initialData.liveEgressApproved
-        ? "Gemini Live 한국어 HD 음성 (렌트 시범)"
-        : "AI 음성상담 시범 (로컬 모의 · 렌트 전용)";
-    tag.appendChild(dotEl);
-    tag.appendChild(tagTxt);
+        ? "Gemini Live 한국어 HD 음성 설정"
+        : "AI 음성상담 설정 (로컬 모의)";
+    var drawerCloseBtn = document.createElement("button");
+    drawerCloseBtn.type = "button";
+    drawerCloseBtn.className = "cw-vdrawer-close";
+    drawerCloseBtn.textContent = "완료";
+    drawerCloseBtn.addEventListener("click", function () {
+      setSettingsDrawerOpen(false);
+    });
+    drawerHead.appendChild(tag);
+    drawerHead.appendChild(drawerCloseBtn);
 
-    var selWrap = document.createElement("div");
-    selWrap.className = "cw-vselects";
+    var gridWrap = document.createElement("div");
+    gridWrap.className = "cw-vgrid";
 
     modelSelEl = document.createElement("select");
-    modelSelEl.className = "cw-vpreset";
+    modelSelEl.className = "cw-vpreset cw-vfull";
     modelSelEl.id = "cwVoiceModel";
     modelSelEl.setAttribute("aria-label", "제미나이 라이브 모델 선택");
     [
@@ -990,6 +1030,7 @@
     modelSelEl.addEventListener("change", function () {
       selectedModel = modelSelEl.value;
       diag.configuredModel = selectedModel;
+      syncMiniBadge();
     });
 
     presetSelEl = document.createElement("select");
@@ -1012,6 +1053,7 @@
     presetSelEl.addEventListener("change", function () {
       selectedVoice = presetSelEl.value;
       diag.voiceName = selectedVoice;
+      syncMiniBadge();
     });
 
     var branchSel = document.createElement("select");
@@ -1037,11 +1079,9 @@
         .catch(function () {});
     });
 
-    selWrap.appendChild(modelSelEl);
-    selWrap.appendChild(presetSelEl);
-    selWrap.appendChild(branchSel);
-    top.appendChild(tag);
-    top.appendChild(selWrap);
+    gridWrap.appendChild(modelSelEl);
+    gridWrap.appendChild(presetSelEl);
+    gridWrap.appendChild(branchSel);
 
     statusEl = document.createElement("div");
     statusEl.className = "cw-vstatus";
@@ -1052,6 +1092,31 @@
     followUpEl.id = "cwVoiceFollowUp";
     followUpEl.style.display = "none";
 
+    settingsDrawerEl.appendChild(drawerHead);
+    settingsDrawerEl.appendChild(gridWrap);
+    settingsDrawerEl.appendChild(statusEl);
+    settingsDrawerEl.appendChild(followUpEl);
+
+    // 2. 평상시 1줄 미니 상태 바 (익일 상담 시각 · 긴급 안내 · 현재 선택 모델/보이스)
+    var miniRow = document.createElement("div");
+    miniRow.className = "cw-vmini";
+    var miniLeft = document.createElement("span");
+    miniLeft.className = "cw-vmini-l";
+    dotEl = document.createElement("span");
+    dotEl.className = "vdot";
+    miniTextEl = document.createElement("span");
+    miniTextEl.id = "cwVoiceMiniStatus";
+    miniLeft.appendChild(dotEl);
+    miniLeft.appendChild(miniTextEl);
+
+    miniBadgeEl = document.createElement("span");
+    miniBadgeEl.className = "cw-vmini-badge";
+    miniBadgeEl.id = "cwVoiceMiniBadge";
+
+    miniRow.appendChild(miniLeft);
+    miniRow.appendChild(miniBadgeEl);
+
+    // 3. 근무시간 우선 연락 버튼
     prioRowEl = document.createElement("div");
     prioRowEl.className = "cw-vprio";
     prioRowEl.id = "cwVoicePriorityLinks";
@@ -1059,12 +1124,32 @@
       '<a class="vp-tel" href="tel:0426720901">전화 우선 042-672-0901</a>' +
       '<a class="vp-kakao" href="https://pf.kakao.com/_lKDxnX/chat" target="_blank" rel="noopener">카카오톡 우선 상담</a>';
 
+    // 4. 하단 메인 액션 바 ('말로 물어보기' + '⚙️ 설정' 하단 메뉴 버튼)
+    var mainRow = document.createElement("div");
+    mainRow.className = "cw-vmain";
+
     askBtnEl = document.createElement("button");
     askBtnEl.type = "button";
     askBtnEl.className = "cw-vbtn";
     askBtnEl.id = "cwVoiceAskBtn";
     askBtnEl.addEventListener("click", startVoiceConsultation);
 
+    settingsToggleEl = document.createElement("button");
+    settingsToggleEl.type = "button";
+    settingsToggleEl.className = "cw-vgear";
+    settingsToggleEl.id = "cwVoiceSettingsToggle";
+    settingsToggleEl.setAttribute("aria-expanded", "false");
+    settingsToggleEl.setAttribute("aria-controls", "cwVoiceSettingsDrawer");
+    settingsToggleEl.textContent = "⚙ 설정";
+    settingsToggleEl.addEventListener("click", function () {
+      var isOpen = settingsDrawerEl.classList.contains("open");
+      setSettingsDrawerOpen(!isOpen);
+    });
+
+    mainRow.appendChild(askBtnEl);
+    mainRow.appendChild(settingsToggleEl);
+
+    // 5. 통화 중 세션 컨트롤 (타이머 · 중지 · 보조 발화 입력)
     sessBoxEl = document.createElement("div");
     sessBoxEl.className = "cw-vsession";
     sessBoxEl.id = "cwVoiceSessionBox";
@@ -1112,18 +1197,18 @@
     sessBoxEl.appendChild(sessHead);
     sessBoxEl.appendChild(utterRow);
 
-    vbar.appendChild(top);
-    vbar.appendChild(statusEl);
-    vbar.appendChild(followUpEl);
+    vbar.appendChild(settingsDrawerEl);
+    vbar.appendChild(miniRow);
     vbar.appendChild(prioRowEl);
-    vbar.appendChild(askBtnEl);
+    vbar.appendChild(mainRow);
     vbar.appendChild(sessBoxEl);
 
-    var headerEl = panel.querySelector(".cw-h");
-    if (headerEl && headerEl.nextSibling) {
-      panel.insertBefore(vbar, headerEl.nextSibling);
+    // 대화 텍스트 영역(#cwMsgs)을 최대로 확보하기 위해 음성 컨트롤·설정 바를 하단 입력창(.cw-in) 바로 위에 배치
+    var inputRowEl = panel.querySelector(".cw-in");
+    if (inputRowEl) {
+      panel.insertBefore(vbar, inputRowEl);
     } else {
-      panel.insertBefore(vbar, msgs);
+      panel.appendChild(vbar);
     }
 
     if (fab.style.display === "none" || !fab.style.display) {

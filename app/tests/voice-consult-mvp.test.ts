@@ -616,10 +616,15 @@ describe("코아파트너스 한국어 AI 음성상담 MVP — 안전선 · 근�
     }
 
     const voiceJs = fs.readFileSync(path.join(APP_DIR, "public", "assets", "voice-consult.js"), "utf8");
+    const widgetCss = fs.readFileSync(path.join(APP_DIR, "public", "assets", "site-widget.css"), "utf8");
     expect(voiceJs).toContain("말로 물어보기");
     expect(voiceJs).toContain("AI 음성 응대 안내");
     expect(voiceJs).toContain("상담 요약 복사");
     expect(voiceJs).toContain("음성 중지");
+    expect(voiceJs).toContain("cwVoiceSettingsDrawer");
+    expect(voiceJs).toContain("cwVoiceSettingsToggle");
+    expect(widgetCss).toContain("width:min(94vw,440px)");
+    expect(widgetCss).toContain("height:min(84vh,680px)");
     // getUserMedia는 오직 startVoiceConsultation 클릭 핸들러 내부에 1회만 존재해야 함
     expect((voiceJs.match(/\.getUserMedia\s*\(/g) ?? []).length).toBe(1);
 
