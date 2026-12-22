@@ -215,7 +215,7 @@ describe("PROJECT A V1.2.2 — Higgsfield 런타임 분리 및 SEO·한국어 �
       expect(html).toContain("wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css");
       expect(html).not.toContain("wanted-sans@v1.0.1");
       if (page.file !== "privacy.html") {
-        expect(html).toContain("site-common.css?v=20261221f1");
+        expect(html).toContain("site-common.css?v=20261222c1");
         expect(html).toContain("정비·사고처리");
         expect(html).toContain("렌트·리스·매매");
         expect(html).toContain("배달대행 파트너십");

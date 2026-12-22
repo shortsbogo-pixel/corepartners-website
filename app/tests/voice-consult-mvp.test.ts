@@ -318,10 +318,12 @@ describe("코아파트너스 한국어 AI 음성상담 MVP — 안전선 · 근�
     const env = makeTrialEnv();
     const holidayIso = "2026-12-25T11:00:00+09:00";
 
-    // 승인 문서 필터링 단위 검증 (만료·초안 문서 자동 제외: 총 10건 중 승인 8건)
-    expect(MOCK_RENT_KNOWLEDGE_DOCS.length).toBe(10);
+    // 승인 문서 필터링 단위 검증 (만료·초안 문서 자동 제외: 총 13건 중 승인·유효 11건 — 공개 요금표 2건·보험사 번호 1건 포함)
+    expect(MOCK_RENT_KNOWLEDGE_DOCS.length).toBe(13);
     const filteredAll = selectApprovedRentDocs({ kstDate: "2026-12-25", branch: "all" });
-    expect(filteredAll.length).toBe(8);
+    expect(filteredAll.length).toBe(11);
+    expect(filteredAll.some((d) => d.id === "RENT-PRICE-EV-20260701")).toBe(true);
+    expect(filteredAll.some((d) => d.id === "INS-CONTACTS-20261222")).toBe(true);
     expect(filteredAll.some((d) => d.id === "TRIAL-RENT-PRICE-EXPIRED")).toBe(false);
     expect(filteredAll.some((d) => d.id === "TRIAL-RENT-STOCK-DRAFT")).toBe(false);
 
