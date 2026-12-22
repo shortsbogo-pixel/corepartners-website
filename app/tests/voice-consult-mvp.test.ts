@@ -625,8 +625,8 @@ describe("코아파트너스 한국어 AI 음성상담 MVP — 안전선 · 근�
       expect(html).toContain('fetch(\'/api/chat\'');
       expect(html).toContain('href="tel:0426720901"');
       expect(html).toContain("https://pf.kakao.com/_lKDxnX/chat");
-      expect(html).toContain('/assets/site-widget.css?v=20261221v2');
-      expect(html).toContain('<script src="/assets/voice-consult.js?v=20261221v2" defer></script>');
+      expect(html).toContain('/assets/site-widget.css?v=20261222v3');
+      expect(html).toContain('<script src="/assets/voice-consult.js?v=20261222v3" defer></script>');
     }
 
     const voiceJs = fs.readFileSync(path.join(APP_DIR, "public", "assets", "voice-consult.js"), "utf8");

@@ -1295,13 +1295,71 @@
     sessHead.appendChild(timerEl);
     sessHead.appendChild(stopBtn);
 
+    // 모바일에서도 항상 보이는 빠른 카카오톡 전송·요약 복사 바
+    var sessActs = document.createElement("div");
+    sessActs.className = "cw-vsess-acts";
+    sessActs.id = "cwVoiceQuickActions";
+
+    var quickCopyBtn = document.createElement("button");
+    quickCopyBtn.type = "button";
+    quickCopyBtn.className = "cw-vcopy";
+    quickCopyBtn.id = "cwVoiceQuickCopyBtn";
+    quickCopyBtn.textContent = "상담 요약 복사";
+    quickCopyBtn.addEventListener("click", function () {
+      var txt = (summaryPreEl && summaryPreEl.textContent) ? summaryPreEl.textContent : "";
+      if (!txt) {
+        var lines = [];
+        var bubbles = msgs ? msgs.querySelectorAll(".cw-b") : [];
+        var startIdx = Math.max(0, bubbles.length - 6);
+        for (var i = startIdx; i < bubbles.length; i++) {
+          var who = bubbles[i].classList.contains("me") ? "고객" : "AI";
+          var content = (bubbles[i].textContent || "").trim();
+          if (content) lines.push(who + ": " + content);
+        }
+        txt = lines.length
+          ? "[코아파트너스 AI 상담 요약]\n" + lines.join("\n")
+          : "[코아파트너스 AI 상담 문의]\n상담 내용을 입력해 주세요.";
+      }
+      var doneQuickCopy = function () {
+        quickCopyBtn.textContent = "복사 완료!";
+        setTimeout(function () {
+          quickCopyBtn.textContent = "상담 요약 복사";
+        }, 2500);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(doneQuickCopy).catch(function () {
+          fallbackCopy(txt);
+          doneQuickCopy();
+        });
+      } else {
+        fallbackCopy(txt);
+        doneQuickCopy();
+      }
+    });
+
+    var quickKakaoBtn = document.createElement("a");
+    quickKakaoBtn.className = "cw-vkakao";
+    quickKakaoBtn.id = "cwVoiceQuickKakaoBtn";
+    quickKakaoBtn.href = (initialData && initialData.channels && initialData.channels.kakaoUrl) || "https://pf.kakao.com/_lKDxnX/chat";
+    quickKakaoBtn.target = "_blank";
+    quickKakaoBtn.rel = "noopener";
+    quickKakaoBtn.textContent = "카카오톡 상담 열기";
+    quickKakaoBtn.addEventListener("click", function () {
+      if (activeSessionId) {
+        endVoiceSession("kakao_handoff", "카카오톡 상담으로 이동하여 음성 세션을 안전하게 종료했습니다.");
+      }
+    });
+
+    sessActs.appendChild(quickCopyBtn);
+    sessActs.appendChild(quickKakaoBtn);
+
     var utterRow = document.createElement("div");
     utterRow.className = "cw-vutter";
     utterInputEl = document.createElement("input");
     utterInputEl.type = "text";
     utterInputEl.id = "cwVoiceUtterInput";
     utterInputEl.maxLength = 300;
-    utterInputEl.placeholder = "마이크로 바로 말씀하시거나 보조 텍스트를 입력하세요";
+    utterInputEl.placeholder = "보조 텍스트 입력 (선택)";
     var utterBtn = document.createElement("button");
     utterBtn.type = "button";
     utterBtn.id = "cwVoiceUtterSend";
@@ -1319,6 +1377,7 @@
     utterRow.appendChild(utterBtn);
 
     sessBoxEl.appendChild(sessHead);
+    sessBoxEl.appendChild(sessActs);
     sessBoxEl.appendChild(utterRow);
 
     vbar.appendChild(settingsDrawerEl);
